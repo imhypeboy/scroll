@@ -545,6 +545,19 @@ body.viewer-open { overflow: hidden; }
 .home-page .ring-core { border: 1px solid #ffffff2c; background: var(--home-charcoal); color: #fffaf6; }
 .home-page .ring-label { color: var(--ink); text-shadow: 0 1px 4px #000; }
 .home-page .home-spacer { height: clamp(14px, calc(8dvh - 20px), 70px); }
+.home-copyright {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  margin: var(--s5) var(--gutter) 0;
+  padding: var(--s3);
+  border-radius: var(--radius);
+  background: var(--home-charcoal);
+  color: #fffaf6;
+  font-size: var(--text-label);
+  line-height: var(--lh-ui);
+  text-align: center;
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .home-photo-first #view,
@@ -563,5 +576,5 @@ body.viewer-open { overflow: hidden; }
   .home-page .resume { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .home-page .home-glass { background: #fff4e8; }
   .home-page .home-extra { background: #3b3a3d; }
-  .home-page .ring-core { background: #3b3a3d; }
+  .home-page .ring-core, .home-copyright { background: #3b3a3d; }
 }
