@@ -20,8 +20,6 @@
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     retry: '<path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5"/>',
-    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2m0 15v2M2.5 12h2m15 0h2M5.3 5.3l1.4 1.4m10.6 10.6 1.4 1.4m0-13.4-1.4 1.4M6.7 17.3l-1.4 1.4"/>',
-    moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
   };
   const icon = (name, cls) => '<svg class="icon' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>';
   document.querySelectorAll('[data-icon]').forEach((slot) => { slot.insertAdjacentHTML('afterbegin', icon(slot.dataset.icon)); });
@@ -240,15 +238,14 @@
         '<span class="ring-label num">' + (done === list.length ? '완료' : done + '/' + list.length) + '</span></a></li>';
     }).join('');
 
-    return '<header class="appbar"><h1 class="wordmark">' + icon('palace') + '한국사 한컷</h1>' +
-      '<button type="button" class="icon-btn home-glass" data-theme-toggle aria-label="' + (isDark() ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기') + '">' + icon(isDark() ? 'sun' : 'moon') + '</button></header>' +
+    return '<header class="appbar"><h1 class="wordmark">' + icon('palace') + '한국사 한컷</h1></header>' +
       '<nav aria-label="시대별 진도"><ul class="rings">' + rings + '</ul></nav>' +
       '<div class="home-spacer" aria-hidden="true"></div><a class="resume home-glass" href="' + topicHref(hero, heroIndex) + '" data-era="' + eraKey(hero.era) + '">' +
       '<span class="resume-kicker">' + (heroStarted ? '개념 이어서 보기' : started ? '다음 주제' : '개념 공부 시작') + ' · ' + esc(hero.era) + '</span>' +
         '<strong class="resume-title">' + esc(hero.title) + '</strong><span class="resume-sub">' + esc(hero.summary) + '</span>' + segmentsMarkup(hero) +
         '<span class="resume-cta"><span>' + (heroStarted && heroIndex > 0 ? (heroIndex + 1) + '번째 장부터 이어 보기' : '설명 ' + hero.lessons.length + '장 · 퀴즈 1개') + '</span>' + icon('arrow') + '</span></a>' +
       goalMarkup(true) +
-      (missed ? '<a class="notice" href="#quiz/review">' + icon('retry') + '<span>틀린 문제 ' + missed + '개 다시 풀기</span>' + icon('right', 'icon-sm') + '</a>' : '') +
+      (missed ? '<a class="notice home-glass" href="#quiz/review">' + icon('retry') + '<span>틀린 문제 ' + missed + '개 다시 풀기</span>' + icon('right', 'icon-sm') + '</a>' : '') +
       (upcoming.length ? '<section class="home-extra"><div class="section-head"><h2>다음에 볼 주제</h2><a href="#explore">전체 ' + topics.length + '개</a></div><ul class="rows">' + upcoming.map(topicRow).join('') + '</ul></section>' : '');
   }
 
@@ -415,10 +412,6 @@
       if (!answer(quiz.deck[quiz.index], Number(target.dataset.option))) return;
       renderTab('quiz');
       focusIn('.feedback');
-    } else if (target.hasAttribute('data-theme-toggle')) {
-      setTheme(isDark() ? 'light' : 'dark');
-      renderTab(currentTab);
-      focusIn('[data-theme-toggle]');
     } else if (target.dataset.themeChoice) {
       setTheme(target.dataset.themeChoice);
       renderTab(currentTab);

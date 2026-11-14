@@ -26,6 +26,12 @@
   <script src="app.js" defer></script>
 </head>
 <body>
+  <svg class="glass-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <filter id="glass-rim-refraction" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".017 .041" numOctaves="1" seed="8" result="ripples"/>
+      <feDisplacementMap in="SourceGraphic" in2="ripples" scale="13" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
   <a class="skip" href="#view">본문으로 건너뛰기</a>
   <div class="shell">
     <main id="view" tabindex="-1"></main>
