@@ -7,10 +7,22 @@
   <meta name="description" content="한 장씩 넘기며 공부하는 한국사능력검정시험 연습 퀴즈">
   <title>역사한잔 · 한능검 학습 피드</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="concepts.css">
+  <script src="curriculum.js" defer></script>
   <script src="questions.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="concepts.js" defer></script>
+  <script src="glass.js" defer></script>
 </head>
 <body>
+  <svg class="glass-filters" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="photo-strip-lens" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+        <feImage id="photo-strip-map" x="0" y="0" preserveAspectRatio="none" result="offsets" />
+        <feDisplacementMap in="SourceGraphic" in2="offsets" scale="22" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
   <header class="topbar">
     <div class="top-inner">
       <a href="#home" class="brand" aria-label="역사한잔 홈">
@@ -27,6 +39,7 @@
       <span>잠깐의 여유에 한국사 한 장.</span>
     </div>
     <nav class="photo-strip" aria-label="학습 메뉴">
+      <span class="photo-strip-glass" aria-hidden="true"></span>
       <a class="photo-link photo-exam" href="#exam"><span>한국사 기출풀기</span><span data-icon="arrow"></span></a>
       <a class="photo-link photo-concepts" href="#concepts"><span>헷갈리는 개념 공부</span><span data-icon="arrow"></span></a>
       <a class="photo-link photo-review" href="#review"><span>자주 틀린 문제만</span><span data-icon="arrow"></span></a>
@@ -47,6 +60,27 @@
     <input type="file" id="background-file" accept="image/*">
     <p id="background-message" role="status"></p>
   </dialog>
+  <main id="concept-app" hidden>
+    <section id="topic-browser" class="topic-browser">
+      <div class="topic-heading"><p class="eyebrow">하루의 틈, 역사의 한 장</p><h1>어떤 이야기를<br>펼쳐볼까요?</h1><p id="curriculum-count"></p></div>
+      <div class="era-tabs" id="topic-eras" aria-label="시대 선택"></div>
+      <div class="topic-track" id="topic-track" aria-label="좌우로 넘기는 개념 주제"></div>
+      <div class="topic-controls"><button type="button" id="topic-prev" aria-label="이전 주제">←</button><span>좌우로 넘기고, 탭해서 시작해요</span><button type="button" id="topic-next" aria-label="다음 주제">→</button></div>
+    </section>
+    <section id="concept-player" class="concept-player" hidden aria-label="개념 학습 릴스">
+      <header class="reader-header"><a href="#concepts" aria-label="주제 목록으로 돌아가기">‹</a><div><span id="reader-era"></span><strong id="reader-topic"></strong></div><span id="reader-position"></span></header>
+      <div id="concept-feed" class="concept-feed" tabindex="0" aria-label="위아래로 넘기는 설명과 퀴즈"></div>
+      <aside class="reader-actions" aria-label="현재 카드 동작">
+        <button type="button" id="card-save" aria-pressed="false">☆<small>저장</small></button>
+        <button type="button" id="card-mark" aria-pressed="false">?<small>헷갈림</small></button>
+        <button type="button" id="card-source">···<small>자료</small></button>
+      </aside>
+      <div class="reader-controls"><button type="button" id="card-prev" aria-label="이전 카드">↑</button><span id="reader-hint">위로 넘겨 계속 읽기</span><button type="button" id="card-next" aria-label="다음 카드">↓</button></div>
+    </section>
+    <nav class="concept-nav" aria-label="학습 이동"><a href="#home">⌂ <span>홈</span></a><a href="#concepts" id="nav-concepts">▤ <span>개념</span></a><a href="#concepts/saved" id="nav-saved">☆ <span>복습</span></a></nav>
+    <dialog id="concept-source"><form method="dialog"><h2>이 카드의 자료</h2><button aria-label="자료 닫기">×</button></form><div id="source-body"></div></dialog>
+    <div id="concept-status" class="sr-only" role="status"></div>
+  </main>
   <main class="layout" id="learning" hidden>
     <section class="study" aria-labelledby="heading">
       <a class="back" href="#home"><span data-icon="left"></span> 카페로 돌아가기</a>

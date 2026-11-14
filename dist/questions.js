@@ -48,21 +48,3 @@ const questions = [
     source: 'https://contents.history.go.kr/mobile/ta/view.do?levelId=ta_h31_0070_0020_0030',
   },
 ];
-
-const concepts = [
-  {
-    id: 'letters', era: '조선', theme: '문화', topic: '훈민정음의 창제와 반포',
-    terms: [['창제 · 1443년', '세종이 새 문자를 만들었어요.'], ['반포 · 1446년', '세종이 새 문자를 세상에 알렸어요. 같은 해에 창제 원리를 풀이한 『훈민정음』 해례본이 완성됐어요.']],
-    source: 'https://contents.history.go.kr/mobile/kc/view.do?levelId=kc_r300900',
-  },
-  {
-    id: 'kings', era: '고대', theme: '정치', topic: '법흥왕과 진흥왕',
-    terms: [['법흥왕', '중앙집권 체제를 정비해 신라의 기반을 다졌어요.'], ['진흥왕', '한강 유역을 차지하고 영토를 넓혔어요. 북한산 순수비는 진흥왕과 연결해 기억해요.']],
-    source: 'https://contents.history.go.kr/mobile/kc/view.do?levelId=kc_n101750',
-  },
-  {
-    id: 'march', era: '근현대', theme: '독립운동', topic: '3·1 운동과 대한민국 임시 정부',
-    terms: [['3·1 운동 · 1919년 3월', '국내외로 퍼져 나간 독립 만세 운동이에요.'], ['상하이 임시 정부 수립 · 1919년 4월', '3·1 운동을 계기로 조직적인 독립운동을 위한 정부가 세워졌어요.']],
-    source: 'https://contents.history.go.kr/mobile/ta/view.do?levelId=ta_h31_0070_0020_0030',
-  },
-];

@@ -28,7 +28,7 @@ const modes = {
   concepts: ['헷갈리는 개념 공부', '시대별 개념 카드'],
   review: ['자주 틀린 문제만', '오답 복습'],
 };
-const eras = ['전체', ...new Set([...questions, ...concepts].map((item) => item.era))];
+const eras = ['전체', ...new Set(questions.map((item) => item.era))];
 const reel = $('reel');
 const answers = new Map();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -55,6 +55,7 @@ function updateProgress() {
 }
 
 function sourceLink(item) {
+  if (item.pdfPages) return '<span>공부돼지 2026 요약노트 · PDF ' + item.pdfPages.join(', ') + '쪽</span>';
   return '<a href="' + item.source + '" target="_blank" rel="noopener noreferrer">우리역사넷에서 더 보기 ↗</a>';
 }
 
@@ -72,10 +73,6 @@ function questionMarkup(item) {
   return '<h3>' + item.prompt + '</h3><p class="clue">' + item.clue + '</p><div class="options" aria-label="답안">' + options + '</div>' + feedback;
 }
 
-function conceptMarkup(item) {
-  return '<dl class="concept">' + item.terms.map(([term, note]) => '<dt>' + term + '</dt><dd>' + note + '</dd>').join('') + '</dl><div class="feedback">' + sourceLink(item) + '</div>';
-}
-
 function updateControls() {
   const item = items[active];
   $('position').textContent = item ? (active + 1) + ' / ' + items.length : '';
@@ -86,17 +83,23 @@ function updateControls() {
 }
 
 function render() {
-  const review = questions.filter((item) => record.missed[item.id] >= 2)
+  const conceptQuestions = historyCurriculum.map((topic) => ({
+    id: topic.id + '-quiz', era: topic.era, theme: '개념 확인',
+    topic: topic.title, prompt: topic.quiz[0], clue: topic.summary,
+    options: topic.quiz[1], correct: topic.quiz[2], explanation: topic.quiz[3], pdfPages: topic.pages,
+  }));
+  const review = [...questions, ...conceptQuestions].filter((item) => record.missed[item.id] >= 2)
     .sort((a, b) => (record.missed[b.id] ?? 0) - (record.missed[a.id] ?? 0));
-  const deck = mode === 'review' ? review : mode === 'concepts' ? concepts : questions;
+  const deck = mode === 'review' ? review : questions;
   items = deck.filter((item) => era === '전체' || era === item.era);
   active = 0;
-  $('filters').innerHTML = eras.map((label) => '<button type="button" class="filter" data-era="' + label + '" aria-pressed="' + (label === era) + '">' + label + '</button>').join('');
+  const visibleEras = ['전체', ...new Set(deck.map((item) => item.era))];
+  $('filters').innerHTML = visibleEras.map((label) => '<button type="button" class="filter" data-era="' + label + '" aria-pressed="' + (label === era) + '">' + label + '</button>').join('');
   const empty = era === '전체' ? '<h2>아직 복습할 문제가 없어요</h2><p>두 번 이상 틀린 문제가 여기에 모여요.</p><a href="#exam">문제 풀러 가기 →</a>' : '<h2>이 시대의 카드가 없어요</h2><button type="button" data-all>전체 보기</button>';
   reel.innerHTML = items.length ? items.map((item, index) => {
     const count = record.missed[item.id] ?? 0;
     const tag = mode === 'review' ? count + '회 오답' : item.theme;
-    return '<article class="slide" data-index="' + index + '"><header class="cover"><span class="cover-label">' + item.era + ' · ' + tag + '</span><h2>' + item.topic + '</h2></header><div class="question">' + (mode === 'concepts' ? conceptMarkup(item) : questionMarkup(item)) + '</div></article>';
+    return '<article class="slide" data-index="' + index + '"><header class="cover"><span class="cover-label">' + item.era + ' · ' + tag + '</span><h2>' + item.topic + '</h2></header><div class="question">' + questionMarkup(item) + '</div></article>';
   }).join('') : '<div class="empty">' + empty + '</div>';
   reel.scrollTop = 0;
   updateControls();
@@ -105,6 +108,13 @@ function render() {
 
 function route() {
   const path = location.hash.slice(1);
+  if (path === 'concepts' || path.startsWith('concepts/')) {
+    mode = 'concepts';
+    $('home').hidden = true;
+    $('learning').hidden = true;
+    updateProgress();
+    return;
+  }
   mode = Object.hasOwn(modes, path) ? path : 'home';
   answers.clear();
   era = '전체';
@@ -189,7 +199,7 @@ $('filters').addEventListener('click', (event) => {
   $('filters').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
 });
 document.addEventListener('keydown', (event) => {
-  if (mode === 'home' || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (mode === 'home' || mode === 'concepts' || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
     event.preventDefault();
     move(active + (event.key === 'ArrowUp' ? -1 : 1));
@@ -211,6 +221,7 @@ function applyBackground(value) {
   if (photo) $('home').style.setProperty('--home-image', 'url("' + selection + '")');
   else $('home').style.removeProperty('--home-image');
   backgroundChoices.forEach((button) => button.setAttribute('aria-pressed', button.dataset.background === selection));
+  document.dispatchEvent(new Event('backgroundchange'));
 }
 
 function selectBackground(value) {
