@@ -239,13 +239,13 @@
     }).join('');
 
     return '<header class="appbar"><h1 class="wordmark">' + icon('palace') + '한국사 한컷</h1></header>' +
+      '<nav class="home-eras" aria-label="시대별 진도"><h2>시대별 진도</h2><ul class="rings">' + rings + '</ul></nav>' +
       '<div class="home-spacer" aria-hidden="true"></div><a class="resume home-glass" href="' + topicHref(hero, heroIndex) + '" data-era="' + eraKey(hero.era) + '">' +
       '<span class="resume-kicker">' + esc(hero.era) + (heroStarted ? ' · ' + (heroIndex + 1) + '번째 장' : '') + '</span>' +
         '<strong class="resume-title">' + esc(hero.title) + '</strong>' +
         '<span class="resume-cta"><span>' + (heroStarted ? '개념 이어보기' : started ? '다음 주제 시작' : '개념 공부 시작') + '</span>' + icon('arrow', 'icon-sm') + '</span></a>' +
       (missed ? '<div class="home-review"><a href="#quiz/review">' + icon('retry', 'icon-sm') + '<span>오답 복습 · ' + missed + '문제</span>' + icon('right', 'icon-sm') + '</a></div>' : '') +
-      (upcoming.length ? '<section class="home-extra home-glass"><div class="section-head"><h2>다음에 볼 주제</h2><a href="#explore">전체 ' + topics.length + '개' + icon('right', 'icon-sm') + '</a></div><ul class="rows">' + upcoming.map(topicRow).join('') + '</ul></section>' : '') +
-      '<nav class="home-eras" aria-label="시대별 진도"><h2>시대별 진도</h2><ul class="rings">' + rings + '</ul></nav>';
+      (upcoming.length ? '<section class="home-extra home-glass"><div class="section-head"><h2>다음에 볼 주제</h2><a href="#explore">전체 ' + topics.length + '개' + icon('right', 'icon-sm') + '</a></div><ul class="rows">' + upcoming.map(topicRow).join('') + '</ul></section>' : '');
   }
 
   // ───────── 릴스 ─────────
