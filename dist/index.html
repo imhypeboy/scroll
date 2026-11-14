@@ -3,117 +3,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f8f3e9">
-  <meta name="description" content="한 장씩 넘기며 공부하는 한국사능력검정시험 연습 퀴즈">
-  <title>역사한잔 · 한능검 학습 피드</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="concepts.css">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="한 장씩 넘기며 공부하는 한국사능력검정시험 개념 카드와 퀴즈">
+  <title>역사한잔 · 한능검 학습</title>
+  <!-- 화면 모드를 첫 화면이 그려지기 전에 정한다. 고른 값이 없으면 기기 설정을 따른다. (app.js의 화면 모드와 같은 계산) -->
+  <script>
+    (function () {
+      var dark = false;
+      try {
+        var choice = localStorage.getItem('history-cafe-theme-v1');
+        dark = choice === 'dark' || (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      } catch (error) { /* 라이트로 시작한다. */ }
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%239a4a2f'/%3E%3Cpath d='M9 13h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zm12 1h1.5a2 2 0 1 1 0 4H21M13 10V8m4 2V8' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="app.css">
   <script src="curriculum.js" defer></script>
   <script src="questions.js" defer></script>
   <script src="app.js" defer></script>
-  <script src="concepts.js" defer></script>
-  <script src="glass.js" defer></script>
 </head>
 <body>
-  <svg class="glass-filters" width="0" height="0" aria-hidden="true" focusable="false">
-    <defs>
-      <filter id="photo-strip-lens" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
-        <feImage id="photo-strip-map" x="0" y="0" preserveAspectRatio="none" result="offsets" />
-        <feDisplacementMap in="SourceGraphic" in2="offsets" scale="22" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </defs>
-  </svg>
-  <header class="topbar">
-    <div class="top-inner">
-      <a href="#home" class="brand" aria-label="역사한잔 홈">
-        <span class="brand-icon" data-icon="coffee"></span>
-        <span>역사한잔<small>한국사능력검정시험</small></span>
-      </a>
-      <span class="today-chip"><span data-icon="flame"></span><span id="streak">오늘 0문제</span></span>
-    </div>
-  </header>
-  <main class="home" id="home">
-    <div class="cafe-copy">
-      <p>한국사능력검정시험</p>
-      <h1>한 모금,<br>한 문제.</h1>
-      <span>잠깐의 여유에 한국사 한 장.</span>
-    </div>
-    <nav class="photo-strip" aria-label="학습 메뉴">
-      <span class="photo-strip-glass" aria-hidden="true"></span>
-      <a class="photo-link photo-exam" href="#exam"><span>한국사 기출풀기</span><span data-icon="arrow"></span></a>
-      <a class="photo-link photo-concepts" href="#concepts"><span>헷갈리는 개념 공부</span><span data-icon="arrow"></span></a>
-      <a class="photo-link photo-review" href="#review"><span>자주 틀린 문제만</span><span data-icon="arrow"></span></a>
+  <a class="skip" href="#view">본문으로 건너뛰기</a>
+  <div class="shell">
+    <main id="view" tabindex="-1"></main>
+    <nav class="tabbar" id="tabbar" aria-label="주요 메뉴">
+      <a class="tab" href="#home" data-tab="home"><span data-icon="home"></span>홈</a>
+      <a class="tab" href="#explore" data-tab="explore"><span data-icon="compass"></span>탐색</a>
+      <a class="tab" href="#quiz" data-tab="quiz"><span data-icon="quiz"></span>퀴즈</a>
+      <a class="tab" href="#me" data-tab="me"><span data-icon="user"></span>내 기록</a>
     </nav>
-    <button type="button" class="background-button" id="background-button">배경 바꾸기</button>
-  </main>
-  <dialog id="background-picker" aria-labelledby="background-title">
-    <form method="dialog" class="picker-header">
-      <h2 id="background-title">배경 사진 고르기</h2>
-      <button type="submit" class="picker-close" aria-label="닫기">×</button>
-    </form>
-    <div class="background-options">
-      <button type="button" class="background-option" data-background="cafe"><span></span>카페</button>
-      <button type="button" class="background-option" data-background="latte"><span></span>라테</button>
-      <button type="button" class="background-option" data-background="city"><span></span>서울 야경</button>
-    </div>
-    <label class="upload-label" for="background-file">내 사진 고르기</label>
-    <input type="file" id="background-file" accept="image/*">
-    <p id="background-message" role="status"></p>
-  </dialog>
-  <main id="concept-app" hidden>
-    <section id="topic-browser" class="topic-browser">
-      <div class="topic-heading"><p class="eyebrow">하루의 틈, 역사의 한 장</p><h1>어떤 이야기를<br>펼쳐볼까요?</h1><p id="curriculum-count"></p></div>
-      <div class="era-tabs" id="topic-eras" aria-label="시대 선택"></div>
-      <div class="topic-track" id="topic-track" aria-label="좌우로 넘기는 개념 주제"></div>
-      <div class="topic-controls"><button type="button" id="topic-prev" aria-label="이전 주제">←</button><span>좌우로 넘기고, 탭해서 시작해요</span><button type="button" id="topic-next" aria-label="다음 주제">→</button></div>
-    </section>
-    <section id="concept-player" class="concept-player" hidden aria-label="개념 학습 릴스">
-      <header class="reader-header"><a href="#concepts" aria-label="주제 목록으로 돌아가기">‹</a><div><span id="reader-era"></span><strong id="reader-topic"></strong></div><span id="reader-position"></span></header>
-      <div id="concept-feed" class="concept-feed" tabindex="0" aria-label="위아래로 넘기는 설명과 퀴즈"></div>
-      <aside class="reader-actions" aria-label="현재 카드 동작">
-        <button type="button" id="card-save" aria-pressed="false">☆<small>저장</small></button>
-        <button type="button" id="card-mark" aria-pressed="false">?<small>헷갈림</small></button>
-        <button type="button" id="card-source">···<small>자료</small></button>
-      </aside>
-      <div class="reader-controls"><button type="button" id="card-prev" aria-label="이전 카드">↑</button><span id="reader-hint">위로 넘겨 계속 읽기</span><button type="button" id="card-next" aria-label="다음 카드">↓</button></div>
-    </section>
-    <nav class="concept-nav" aria-label="학습 이동"><a href="#home">⌂ <span>홈</span></a><a href="#concepts" id="nav-concepts">▤ <span>개념</span></a><a href="#concepts/saved" id="nav-saved">☆ <span>복습</span></a></nav>
-    <dialog id="concept-source"><form method="dialog"><h2>이 카드의 자료</h2><button aria-label="자료 닫기">×</button></form><div id="source-body"></div></dialog>
-    <div id="concept-status" class="sr-only" role="status"></div>
-  </main>
-  <main class="layout" id="learning" hidden>
-    <section class="study" aria-labelledby="heading">
-      <a class="back" href="#home"><span data-icon="left"></span> 카페로 돌아가기</a>
-      <div class="feed-heading">
-        <div><p class="eyebrow" id="kicker">한능검 연습 퀴즈</p><h1 id="heading">한 모금, 한 문제</h1></div>
-        <span class="position" id="position" aria-label="문제 위치"></span>
+  </div>
+
+  <section class="reels" id="viewer" role="dialog" aria-modal="true" aria-label="개념 학습" hidden>
+    <div class="reels-feed" id="reels-feed" tabindex="0" aria-label="위아래로 넘기는 개념 카드"></div>
+    <header class="reels-top">
+      <div class="gauge glass" id="reels-gauge" role="progressbar" aria-label="이 주제의 진도" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
+        <span class="gauge-track"><span class="gauge-fill" id="gauge-fill"></span></span>
+        <span class="gauge-label num" id="gauge-label"></span>
       </div>
-      <div class="player">
-        <div class="reel-frame"><div class="reel" id="reel" tabindex="0" aria-label="세로로 넘기는 한국사 문제"></div></div>
-        <div class="controls" id="controls">
-          <div class="arrows">
-            <button type="button" class="round" id="previous" aria-label="이전 문제" title="이전 문제"><span data-icon="up"></span></button>
-            <button type="button" class="round round-next" id="next" aria-label="다음 문제" title="다음 문제"><span data-icon="down"></span></button>
-          </div>
+      <button type="button" class="glass-btn glass" id="reels-close" aria-label="닫기" data-icon="x"></button>
+    </header>
+    <footer class="reels-bottom">
+      <p class="reels-hint" id="reels-hint" hidden><span data-icon="up"></span>위로 밀어서 다음 장</p>
+      <div class="reels-row">
+        <div class="reels-topic glass" id="reels-topic">
+          <span class="reels-seal" id="reels-seal" aria-hidden="true"></span>
+          <strong id="reels-title"></strong>
         </div>
+        <button type="button" class="glass-btn glass" id="reels-save" aria-pressed="false" aria-label="저장" data-icon="bookmark"></button>
+        <button type="button" class="glass-btn glass" id="reels-mark" aria-pressed="false" aria-label="헷갈림 표시" data-icon="help"></button>
       </div>
-      <p class="swipe" id="swipe"><span data-icon="mouse"></span> 세로로 넘겨 다음 문제 풀기 <span class="keys"><kbd>↑</kbd> <kbd>↓</kbd></span></p>
-    </section>
-    <aside class="sidebar" aria-label="학습 현황과 필터">
-      <section class="side-card progress-card">
-        <div class="side-title"><span class="side-icon" data-icon="target"></span><h2>오늘의 학습</h2></div>
-        <div class="progress-line"><div><strong id="today-count">0</strong><span> / 5문제</span></div><span id="progress-text">0%</span></div>
-        <progress id="progress" value="0" max="5" aria-label="오늘의 문제 목표"></progress>
-        <p id="progress-note">오늘의 목표는 5문제예요.</p>
-      </section>
-      <section class="side-card filter-card">
-        <div class="side-title"><span class="side-icon" data-icon="filter"></span><h2>시대별 학습</h2></div>
-        <div id="filters" class="filters" aria-label="시대 필터"></div>
-      </section>
-      <a class="archive-link" id="archive" href="https://www.historyexam.go.kr/pst/list.do?bbs=dat" target="_blank" rel="noopener noreferrer">공식 기출문제 자료실 <span data-icon="arrow"></span></a>
-      <p class="aside-note"><span data-icon="book"></span> 해설에서 우리역사넷 자료를 확인할 수 있어요.</p>
-    </aside>
-  </main>
+    </footer>
+  </section>
+
   <div class="sr-only" id="status" role="status"></div>
 </body>
 </html>

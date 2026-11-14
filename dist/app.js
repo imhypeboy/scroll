@@ -1,273 +1,645 @@
-const $ = (id) => document.getElementById(id);
-const icons = {
-  coffee: '<path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zm13 1h2a2 2 0 1 1 0 4h-2M3 22h17M8 5V2m5 3V2"/>',
-  flame: '<path d="M12 22a7 7 0 0 0 7-7c0-4-3-7-4-8 0 3-2 4-2 4 0-5-3-8-3-8 0 4-5 7-5 12a7 7 0 0 0 7 7z"/>',
-  up: '<path d="m6 15 6-6 6 6"/>',
-  down: '<path d="m6 9 6 6 6-6"/>',
-  left: '<path d="m14 6-6 6 6 6"/>',
-  arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
-  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
-  mouse: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>',
-  filter: '<path d="M4 7h16M7 12h10m-7 5h4"/>',
-  book: '<path d="M12 6v14M3 5h4c3 0 5 1 5 3 0-2 2-3 5-3h4v13h-4c-2 0-4 1-5 2-1-1-3-2-5-2H3z"/>',
-};
-document.querySelectorAll('[data-icon]').forEach((slot) => {
-  slot.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[slot.dataset.icon] + '</svg>';
-});
+// 역사한잔 화면 로직. 콘텐츠는 curriculum.js(historyCurriculum)와 questions.js(questions)에서 온다.
+// 화면: 홈 / 탐색 / 퀴즈 / 내 기록(하단 탭) + 세로로 넘기는 릴스 뷰어(전체 화면).
+(() => {
+  'use strict';
 
-const storageKey = 'history-cafe-study-v1';
-const emptyRecord = { missed: {}, days: {} };
-let record = emptyRecord;
-try {
-  const stored = JSON.parse(localStorage.getItem(storageKey));
-  if (stored?.missed && stored.days) record = stored;
-} catch { /* Browser storage can be disabled. */ }
+  const $ = (id) => document.getElementById(id);
+  const esc = (text) => String(text).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
-const modes = {
-  exam: ['한국사 기출풀기', '한능검 유형 연습'],
-  concepts: ['헷갈리는 개념 공부', '시대별 개념 카드'],
-  review: ['자주 틀린 문제만', '오답 복습'],
-};
-const eras = ['전체', ...new Set(questions.map((item) => item.era))];
-const reel = $('reel');
-const answers = new Map();
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let mode = 'home';
-let era = '전체';
-let items = [];
-let active = 0;
-let trackingFrame = 0;
+  const ICONS = {
+    home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+    quiz: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    coffee: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zm13 1h2a2 2 0 1 1 0 4h-2M8 6V3m5 3V3"/>',
+    up: '<path d="m6 15 6-6 6 6"/>',
+    bookmark: '<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 17h.01"/>',
+    left: '<path d="m15 6-6 6 6 6"/>',
+    right: '<path d="m9 6 6 6-6 6"/>',
+    arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    retry: '<path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2m0 15v2M2.5 12h2m15 0h2M5.3 5.3l1.4 1.4m10.6 10.6 1.4 1.4m0-13.4-1.4 1.4M6.7 17.3l-1.4 1.4"/>',
+    moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+  };
+  const icon = (name, cls) => '<svg class="icon' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>';
+  document.querySelectorAll('[data-icon]').forEach((slot) => { slot.insertAdjacentHTML('afterbegin', icon(slot.dataset.icon)); });
 
-function saveRecord() {
-  try { localStorage.setItem(storageKey, JSON.stringify(record)); } catch { /* Keep the current session usable. */ }
-}
+  // ───────── 콘텐츠 ─────────
+  const GOAL = 5;
+  const topics = historyCurriculum;
+  const topicById = new Map(topics.map((topic) => [topic.id, topic]));
+  // 시대 → [색 키, 두 글자 약칭]. 표시 순서는 연대순이다.
+  const ERAS = {
+    '선사·여러 나라': ['prehistory', '선사'], '고대': ['ancient', '고대'], '남북국': ['northsouth', '남북'],
+    '고려': ['goryeo', '고려'], '조선': ['joseon', '조선'], '개화기': ['opening', '개화'],
+    '일제강점기': ['colonial', '일제'], '대한민국': ['modern', '현대'], '근현대': ['recent', '근현'],
+  };
+  const ERA_ORDER = Object.keys(ERAS);
+  const eraKey = (era) => ERAS[era]?.[0] ?? 'etc';
+  const eraShort = (era) => ERAS[era]?.[1] ?? era.slice(0, 2);
+  const byEraOrder = (a, b) => ERA_ORDER.indexOf(a) - ERA_ORDER.indexOf(b);
+  const topicEras = [...new Set(topics.map((topic) => topic.era))].sort(byEraOrder);
 
-function updateProgress() {
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format();
-  const total = (record.days[today] ?? []).length;
-  const percentage = Math.min(100, total * 20);
-  $('streak').textContent = '오늘 ' + total + '문제';
-  $('today-count').textContent = total;
-  $('progress').value = total;
-  $('progress-text').textContent = percentage + '%';
-  $('progress-note').textContent = total >= 5 ? '오늘의 목표를 달성했어요.' : '오늘의 목표는 5문제예요.';
-  return today;
-}
+  const quizId = (topic) => topic.id + '-quiz';
+  const cardIds = (topic) => [...topic.lessons.map((_, index) => topic.id + '-lesson-' + (index + 1)), quizId(topic)];
+  const cardOwner = new Map(topics.flatMap((topic) => cardIds(topic).map((id, index) => [id, { topic, index }])));
+  const quizIds = new Set(topics.map(quizId));
 
-function sourceLink(item) {
-  if (item.pdfPages) return '<span>공부돼지 2026 요약노트 · PDF ' + item.pdfPages.join(', ') + '쪽</span>';
-  return '<a href="' + item.source + '" target="_blank" rel="noopener noreferrer">우리역사넷에서 더 보기 ↗</a>';
-}
-
-function questionMarkup(item) {
-  const choice = answers.get(item.id);
-  const answered = choice !== undefined;
-  const options = item.options.map((option, index) => {
-    const correct = answered && index === item.correct;
-    const incorrect = answered && index === choice && index !== item.correct;
-    const className = correct ? ' correct' : incorrect ? ' incorrect' : '';
-    const mark = correct ? '정답' : incorrect ? '내 답' : '';
-    return '<button type="button" class="option' + className + '" data-option="' + index + '"' + (answered ? ' disabled' : '') + '><span>' + (index + 1) + '</span><span>' + option + '</span>' + (mark ? '<span class="answer-mark">' + mark + '</span>' : '') + '</button>';
-  }).join('');
-  const feedback = answered ? '<details class="feedback" open><summary>' + (choice === item.correct ? '정답이에요' : '해설 보기') + '</summary><p>' + item.explanation + '</p>' + sourceLink(item) + '<button type="button" class="retry" data-retry>다시 풀기</button></details>' : '';
-  return '<h3>' + item.prompt + '</h3><p class="clue">' + item.clue + '</p><div class="options" aria-label="답안">' + options + '</div>' + feedback;
-}
-
-function updateControls() {
-  const item = items[active];
-  $('position').textContent = item ? (active + 1) + ' / ' + items.length : '';
-  $('controls').hidden = !item;
-  $('swipe').hidden = items.length < 2;
-  $('previous').disabled = active === 0;
-  $('next').disabled = active >= items.length - 1;
-}
-
-function render() {
-  const conceptQuestions = historyCurriculum.map((topic) => ({
-    id: topic.id + '-quiz', era: topic.era, theme: '개념 확인',
-    topic: topic.title, prompt: topic.quiz[0], clue: topic.summary,
-    options: topic.quiz[1], correct: topic.quiz[2], explanation: topic.quiz[3], pdfPages: topic.pages,
+  const conceptQuestions = topics.map((topic) => ({
+    id: quizId(topic), era: topic.era, theme: '개념 확인', topic: topic.title, prompt: topic.quiz[0], clue: topic.summary,
+    options: topic.quiz[1], correct: topic.quiz[2], explanation: topic.quiz[3], topicId: topic.id,
   }));
-  const review = [...questions, ...conceptQuestions].filter((item) => record.missed[item.id] >= 2)
-    .sort((a, b) => (record.missed[b.id] ?? 0) - (record.missed[a.id] ?? 0));
-  const deck = mode === 'review' ? review : questions;
-  items = deck.filter((item) => era === '전체' || era === item.era);
-  active = 0;
-  const visibleEras = ['전체', ...new Set(deck.map((item) => item.era))];
-  $('filters').innerHTML = visibleEras.map((label) => '<button type="button" class="filter" data-era="' + label + '" aria-pressed="' + (label === era) + '">' + label + '</button>').join('');
-  const empty = era === '전체' ? '<h2>아직 복습할 문제가 없어요</h2><p>두 번 이상 틀린 문제가 여기에 모여요.</p><a href="#exam">문제 풀러 가기 →</a>' : '<h2>이 시대의 카드가 없어요</h2><button type="button" data-all>전체 보기</button>';
-  reel.innerHTML = items.length ? items.map((item, index) => {
-    const count = record.missed[item.id] ?? 0;
-    const tag = mode === 'review' ? count + '회 오답' : item.theme;
-    return '<article class="slide" data-index="' + index + '"><header class="cover"><span class="cover-label">' + item.era + ' · ' + tag + '</span><h2>' + item.topic + '</h2></header><div class="question">' + questionMarkup(item) + '</div></article>';
-  }).join('') : '<div class="empty">' + empty + '</div>';
-  reel.scrollTop = 0;
-  updateControls();
-  updateProgress();
-}
+  const allQuestions = [...questions, ...conceptQuestions];
+  const questionById = new Map(allQuestions.map((item) => [item.id, item]));
 
-function route() {
-  const path = location.hash.slice(1);
-  if (path === 'concepts' || path.startsWith('concepts/')) {
-    mode = 'concepts';
-    $('home').hidden = true;
-    $('learning').hidden = true;
-    updateProgress();
-    return;
+  // ───────── 저장 (기존 키와 형식을 그대로 쓴다) ─────────
+  const conceptKey = 'history-cafe-concepts-v1';
+  const state = { version: 1, era: '전체', topic: topics[0].id, last: {}, saved: [], marked: [], seen: [], attempts: {}, tip: false };
+  try {
+    const stored = JSON.parse(localStorage.getItem(conceptKey));
+    if (stored?.version === 1) {
+      if (topicEras.includes(stored.era)) state.era = stored.era;
+      if (topicById.has(stored.topic)) state.topic = stored.topic;
+      for (const field of ['saved', 'marked', 'seen']) {
+        if (Array.isArray(stored[field])) state[field] = [...new Set(stored[field].filter((id) => cardOwner.has(id)))];
+      }
+      for (const topic of topics) {
+        const last = stored.last?.[topic.id];
+        if (cardOwner.get(last)?.topic === topic) state.last[topic.id] = last;
+      }
+      for (const id of quizIds) {
+        const count = stored.attempts?.[id];
+        if (Number.isSafeInteger(count) && count >= 0) state.attempts[id] = count;
+      }
+      state.tip = stored.tip === true;
+    }
+  } catch { /* 저장소를 쓸 수 없어도 이번 방문은 그대로 동작한다. */ }
+
+  const recordKey = 'history-cafe-study-v1';
+  let record = { missed: {}, days: {} };
+  try {
+    const stored = JSON.parse(localStorage.getItem(recordKey));
+    if (stored && typeof stored.missed === 'object' && typeof stored.days === 'object' && stored.missed && stored.days) record = stored;
+  } catch { /* 위와 같다. */ }
+
+  const announce = (message) => { $('status').textContent = message; };
+  function persist() {
+    try { localStorage.setItem(conceptKey, JSON.stringify(state)); }
+    catch { announce('이번 방문 중에만 기록이 유지돼요. 브라우저 저장 공간을 확인해 주세요.'); }
   }
-  mode = Object.hasOwn(modes, path) ? path : 'home';
-  answers.clear();
-  era = '전체';
-  $('home').hidden = mode !== 'home';
-  $('learning').hidden = mode === 'home';
-  updateProgress();
-  if (mode !== 'home') {
-    [$('heading').textContent, $('kicker').textContent] = modes[mode];
-    $('archive').hidden = mode !== 'exam';
-    render();
+  function saveRecord() {
+    try { localStorage.setItem(recordKey, JSON.stringify(record)); } catch { /* 이번 방문의 학습은 계속된다. */ }
   }
-  window.scrollTo(0, 0);
-}
 
-function move(index) {
-  const slide = reel.children[index];
-  if (!slide?.matches('.slide')) return;
-  const top = reel.scrollTop + slide.getBoundingClientRect().top - reel.getBoundingClientRect().top;
-  reel.scrollTo({ top, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
-}
+  // ───────── 화면 모드 ─────────
+  // 고른 값이 없으면 기기 설정을 따른다. 첫 화면이 번쩍이지 않도록 index.html의 짧은 스크립트가 같은 계산을 먼저 한다.
+  const themeKey = 'history-cafe-theme-v1';
+  const systemDark = matchMedia('(prefers-color-scheme: dark)');
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  let themeChoice = 'system';
+  try {
+    const stored = localStorage.getItem(themeKey);
+    if (stored === 'light' || stored === 'dark') themeChoice = stored;
+  } catch { /* 기기 설정을 따른다. */ }
+  const isDark = () => themeChoice === 'dark' || (themeChoice === 'system' && systemDark.matches);
+  function applyTheme() {
+    document.documentElement.dataset.theme = isDark() ? 'dark' : 'light';
+    themeMeta.content = reels.open ? '#000000' : isDark() ? '#121110' : '#ffffff';
+  }
+  function setTheme(choice) {
+    themeChoice = choice;
+    try {
+      if (choice === 'system') localStorage.removeItem(themeKey);
+      else localStorage.setItem(themeKey, choice);
+    } catch { /* 이번 방문에만 적용된다. */ }
+    applyTheme();
+  }
+  systemDark.addEventListener('change', applyTheme);
 
-reel.addEventListener('scroll', () => {
-  cancelAnimationFrame(trackingFrame);
-  trackingFrame = requestAnimationFrame(() => {
-    const slides = [...reel.querySelectorAll('.slide')];
-    if (!slides.length) return;
-    const viewport = reel.getBoundingClientRect();
-    const visible = slides.map((slide) => {
-      const box = slide.getBoundingClientRect();
-      return Math.max(0, Math.min(box.bottom, viewport.bottom) - Math.max(box.top, viewport.top));
+  // ───────── 진도 계산 ─────────
+  const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
+  const solvedOn = (day) => (Array.isArray(record.days[day]) ? record.days[day] : []);
+  const todayCount = () => solvedOn(dayFormat.format(new Date())).length;
+  const solvedTotal = () => new Set(Object.keys(record.days).flatMap(solvedOn)).size;
+  const missCount = (id) => (Number.isFinite(record.missed[id]) ? record.missed[id] : 0);
+  const missedQuestions = () => allQuestions.filter((item) => missCount(item.id) >= 1).sort((a, b) => missCount(b.id) - missCount(a.id));
+  function streakDays() {
+    let time = Date.now();
+    if (!solvedOn(dayFormat.format(time)).length) time -= 864e5; // 오늘 아직 안 풀었으면 어제까지 이어진 날을 센다.
+    let days = 0;
+    while (solvedOn(dayFormat.format(time)).length) { days += 1; time -= 864e5; }
+    return days;
+  }
+  // 설명 카드는 본 것, 퀴즈 카드는 푼 것을 진도로 센다.
+  const cardDone = (id) => (quizIds.has(id) ? state.attempts[id] > 0 : state.seen.includes(id));
+  const topicProgress = (topic) => cardIds(topic).filter(cardDone).length;
+  const topicDone = (topic) => topicProgress(topic) === topic.lessons.length + 1;
+  const resumeIndex = (topic) => (topicDone(topic) ? 0 : Math.max(0, cardIds(topic).indexOf(state.last[topic.id])));
+  const topicHref = (topic, index) => '#topic/' + topic.id + '/' + ((index ?? resumeIndex(topic)) + 1);
+
+  // ───────── 공통 조각 ─────────
+  const segmentsMarkup = (topic) => '<span class="segments" aria-hidden="true">' +
+    cardIds(topic).map((id) => '<span class="seg' + (cardDone(id) ? ' is-done' : '') + '"></span>').join('') + '</span>';
+  const progressLabel = (topic) => (topicDone(topic) ? '완료' : topicProgress(topic) + '/' + (topic.lessons.length + 1) + '장');
+
+  function topicRow(topic) {
+    const done = topicDone(topic);
+    return '<li><a class="row" href="' + topicHref(topic) + '" data-era="' + eraKey(topic.era) + '">' +
+      '<span class="era-badge" aria-hidden="true">' + eraShort(topic.era) + '</span>' +
+      '<span class="row-main"><strong>' + esc(topic.title) + '</strong><span>' + esc(topic.summary) + '</span></span>' +
+      '<span class="row-meta num' + (done ? ' is-done' : '') + '">' + (done ? icon('check', 'icon-sm') : '') + progressLabel(topic) + '</span></a></li>';
+  }
+
+  function goalMarkup() {
+    const count = todayCount();
+    const note = count >= GOAL ? '오늘의 목표를 달성했어요.' : '퀴즈 ' + (GOAL - count) + '문제만 더 풀면 오늘 목표를 채워요.';
+    return '<section class="goal" aria-label="오늘의 목표"><div class="goal-row"><strong>오늘의 목표</strong><span class="goal-num num"><b>' + Math.min(count, GOAL) + '</b>/ ' + GOAL + '문제</span></div>' +
+      '<div class="bar" role="progressbar" aria-label="오늘 푼 문제" aria-valuemin="0" aria-valuemax="' + GOAL + '" aria-valuenow="' + Math.min(count, GOAL) + '"><span style="width:' + Math.min(100, count / GOAL * 100) + '%"></span></div>' +
+      '<p>' + note + '</p></section>';
+  }
+
+  const chipsMarkup = (eras, selected, label) => '<div class="chips" role="group" aria-label="' + label + '">' +
+    ['전체', ...eras].map((era) => '<button type="button" class="chip" data-era-filter="' + esc(era) + '" aria-pressed="' + (era === selected) + '">' + esc(era) + '</button>').join('') + '</div>';
+
+  const emptyMarkup = (iconName, title, text, action) => '<div class="empty">' + icon(iconName) + '<h2>' + title + '</h2><p>' + text + '</p>' + (action || '') + '</div>';
+
+  // ───────── 문제 (퀴즈 탭과 스토리 뷰어가 함께 쓴다) ─────────
+  const answers = new Map(); // 이번 방문에서 고른 답. 다시 방문하면 가려진다.
+
+  function optionsMarkup(item) {
+    const choice = answers.get(item.id);
+    const answered = choice !== undefined;
+    return '<div class="options" role="group" aria-label="보기">' + item.options.map((option, index) => {
+      const right = answered && index === item.correct;
+      const wrong = answered && index === choice && !right;
+      const mark = right ? '<span class="option-mark">' + icon('check') + '정답</span>' : wrong ? '<span class="option-mark">' + icon('x') + '내 답</span>' : '';
+      return '<button type="button" class="option' + (right ? ' is-right' : wrong ? ' is-wrong' : '') + '" data-option="' + index + '"' + (answered ? ' disabled' : '') + '>' +
+        '<span class="option-num num" aria-hidden="true">' + (index + 1) + '</span><span class="option-text">' + esc(option) + '</span>' + mark + '</button>';
+    }).join('') + '</div>';
+  }
+
+  function feedbackMarkup(item, links) {
+    const choice = answers.get(item.id);
+    if (choice === undefined) return '';
+    const ok = choice === item.correct;
+    return '<div class="feedback ' + (ok ? 'is-ok' : 'is-bad') + '" tabindex="-1"><h3>' + icon(ok ? 'check' : 'x') +
+      (ok ? '정답이에요' : '정답은 ' + (item.correct + 1) + '번 ' + esc(item.options[item.correct])) + '</h3><p>' + esc(item.explanation) + '</p>' +
+      '<div class="feedback-links">' + links + '</div></div>';
+  }
+
+  function answer(item, choice) {
+    if (answers.has(item.id)) return false;
+    const correct = choice === item.correct;
+    answers.set(item.id, choice);
+    const day = dayFormat.format(new Date());
+    if (!Array.isArray(record.days[day])) record.days[day] = [];
+    if (!record.days[day].includes(item.id)) record.days[day].push(item.id);
+    if (!correct) record.missed[item.id] = missCount(item.id) + 1;
+    saveRecord();
+    if (quizIds.has(item.id)) {
+      state.attempts[item.id] = (state.attempts[item.id] || 0) + 1;
+      if (!correct && !state.marked.includes(item.id)) state.marked.push(item.id); // 틀린 개념 퀴즈는 헷갈림에 모은다.
+      persist();
+    }
+    announce((correct ? '정답이에요. ' : '정답은 ' + item.options[item.correct] + '. ') + item.explanation);
+    return true;
+  }
+
+  // ───────── 홈 ─────────
+  function homeView() {
+    const started = state.seen.length > 0;
+    const current = topicById.get(state.topic);
+    const at = topics.indexOf(current);
+    const after = [...topics.slice(at + 1), ...topics.slice(0, at)].filter((topic) => !topicDone(topic));
+    const hero = started && topicDone(current) && after.length ? after[0] : current;
+    const upcoming = after.filter((topic) => topic !== hero).slice(0, 5);
+    const heroIndex = resumeIndex(hero);
+    const heroStarted = topicProgress(hero) > 0 && !topicDone(hero);
+    const missed = missedQuestions().length;
+
+    const rings = topicEras.map((era) => {
+      const list = topics.filter((topic) => topic.era === era);
+      const done = list.filter(topicDone).length;
+      const next = list.find((topic) => !topicDone(topic)) || list[0];
+      return '<li><a class="ring' + (done === list.length ? ' is-done' : '') + '" href="' + topicHref(next) + '" data-era="' + eraKey(era) + '" aria-label="' + esc(era) + ', 주제 ' + list.length + '개 중 ' + done + '개 완료">' +
+        '<span class="ring-disc" style="--p:' + Math.round(done / list.length * 100) + '"><span class="ring-core">' + eraShort(era) + '</span></span>' +
+        '<span class="ring-label num">' + (done === list.length ? '완료' : done + '/' + list.length) + '</span></a></li>';
+    }).join('');
+
+    return '<header class="appbar"><h1 class="wordmark">' + icon('coffee') + '역사한잔</h1>' +
+      '<button type="button" class="icon-btn" data-theme-toggle aria-label="' + (isDark() ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기') + '">' + icon(isDark() ? 'sun' : 'moon') + '</button></header>' +
+      '<nav aria-label="시대별 진도"><ul class="rings">' + rings + '</ul></nav>' +
+      '<a class="resume" href="' + topicHref(hero, heroIndex) + '" data-era="' + eraKey(hero.era) + '">' +
+        '<span class="resume-kicker">' + (heroStarted ? '이어서 보기' : started ? '다음 주제' : '여기서 시작해요') + ' · ' + esc(hero.era) + '</span>' +
+        '<strong class="resume-title">' + esc(hero.title) + '</strong><span class="resume-sub">' + esc(hero.summary) + '</span>' + segmentsMarkup(hero) +
+        '<span class="resume-cta"><span>' + (heroStarted && heroIndex > 0 ? (heroIndex + 1) + '번째 장부터 이어 보기' : '설명 ' + hero.lessons.length + '장 · 퀴즈 1개') + '</span>' + icon('arrow') + '</span></a>' +
+      goalMarkup() +
+      (missed ? '<a class="notice" href="#quiz/review">' + icon('retry') + '<span>틀린 문제 ' + missed + '개 다시 풀기</span>' + icon('right', 'icon-sm') + '</a>' : '') +
+      (upcoming.length ? '<div class="section-head"><h2>다음에 볼 주제</h2><a href="#explore">전체 ' + topics.length + '개</a></div><ul class="rows">' + upcoming.map(topicRow).join('') + '</ul>' : '');
+  }
+
+  // ───────── 탐색 ─────────
+  function exploreView() {
+    const eras = state.era === '전체' ? topicEras : [state.era];
+    const tile = (topic) => '<li><a class="tile" href="' + topicHref(topic) + '" data-era="' + eraKey(topic.era) + '">' +
+      '<strong class="tile-title">' + esc(topic.title) + '</strong><span class="tile-sub">' + esc(topic.summary) + '</span>' +
+      '<span class="tile-foot">' + segmentsMarkup(topic) + (topicDone(topic) ? icon('check') + '<span class="sr-only">완료</span>' : '') + '</span></a></li>';
+    return '<header class="page-head"><h1>탐색</h1><span class="num">주제 ' + topics.filter(topicDone).length + ' / ' + topics.length + ' 완료</span></header>' +
+      chipsMarkup(topicEras, state.era, '시대 선택') +
+      eras.map((era) => {
+        const list = topics.filter((topic) => topic.era === era);
+        return '<section aria-label="' + esc(era) + '"><div class="section-head is-strong" data-era="' + eraKey(era) + '"><h2><span class="era-dot" aria-hidden="true"></span>' + esc(era) + '</h2><span class="num">' + list.filter(topicDone).length + '/' + list.length + '</span></div>' +
+          '<ul class="tiles">' + list.map(tile).join('') + '</ul></section>';
+      }).join('');
+  }
+
+  // ───────── 퀴즈 ─────────
+  const quiz = { mode: 'all', era: '전체', index: 0, deck: null };
+  const quizBase = () => (quiz.mode === 'review' ? missedQuestions() : allQuestions);
+  function buildDeck() {
+    // 틀린 문제 목록은 푸는 동안 순서가 바뀌지 않도록 들어올 때 한 번 정한다.
+    quiz.deck = quizBase().filter((item) => quiz.era === '전체' || item.era === quiz.era);
+    quiz.index = 0;
+    // 복습은 답을 가린 채로 다시 푼다.
+    if (quiz.mode === 'review') quiz.deck.forEach((item) => answers.delete(item.id));
+  }
+
+  function quizView() {
+    if (!quiz.deck) buildDeck();
+    const { deck, index } = quiz;
+    const missed = missedQuestions().length;
+    const eras = [...new Set(quizBase().map((item) => item.era))].sort(byEraOrder);
+    let body;
+    if (!deck.length) {
+      body = quiz.mode === 'review' && quiz.era === '전체'
+        ? emptyMarkup('check', '틀린 문제가 없어요', '문제를 풀다 틀리면 여기에 모여요.', '<button type="button" class="btn btn-primary" data-quiz-mode="all">문제 풀러 가기</button>')
+        : emptyMarkup('compass', '이 시대의 문제가 없어요', '다른 시대를 고르거나 전체를 봐 주세요.', '<button type="button" class="btn btn-ghost" data-era-filter="전체">전체 보기</button>');
+    } else if (index >= deck.length) {
+      body = emptyMarkup('check', '마지막 문제까지 왔어요', '오늘 ' + todayCount() + '문제를 풀었어요.',
+        '<button type="button" class="btn btn-primary" data-quiz-restart>처음부터 다시 풀기</button><a class="btn btn-ghost" href="#me">내 기록 보기</a>');
+    } else {
+      const item = deck[index];
+      const links = (item.topicId ? '<a class="link-btn" href="#topic/' + item.topicId + '/1">개념 다시 보기</a>' : '') +
+        '<button type="button" class="link-btn" data-quiz-retry>다시 풀기</button>';
+      body = '<div class="bar is-thin" aria-hidden="true"><span style="width:' + ((index + 1) / deck.length * 100) + '%"></span></div>' +
+        '<article class="question" data-era="' + eraKey(item.era) + '" data-question="' + item.id + '">' +
+        '<p class="q-meta"><span class="era-dot" aria-hidden="true"></span>' + esc(item.era) + ' · ' + esc(item.topic) +
+          (missCount(item.id) ? '<span class="q-miss num">' + missCount(item.id) + '회 틀림</span>' : '') + '</p>' +
+        '<h2 class="q-prompt" tabindex="-1">' + esc(item.prompt) + '</h2>' +
+        '<p class="q-clue"><b>단서</b>' + esc(item.clue) + '</p>' + optionsMarkup(item) + feedbackMarkup(item, links) + '</article>' +
+        '<div class="quiz-actions"><button type="button" class="btn btn-ghost btn-icon" data-quiz-move="-1" aria-label="이전 문제"' + (index === 0 ? ' disabled' : '') + '>' + icon('left') + '</button>' +
+        // 답을 고르기 전의 '다음'은 건너뛰기라서 조용한 버튼으로 두고, 답한 뒤에 채운 버튼으로 바꾼다.
+        '<button type="button" class="btn btn-grow ' + (answers.has(item.id) ? 'btn-primary' : 'btn-ghost') + '" data-quiz-move="1">' +
+        (index === deck.length - 1 ? '마무리' : answers.has(item.id) ? '다음 문제' : '건너뛰기') + icon('right', 'icon-sm') + '</button></div>';
+    }
+    return '<header class="page-head"><h1>퀴즈</h1>' + (deck.length && index < deck.length ? '<span class="num">' + (index + 1) + ' / ' + deck.length + '</span>' : '') + '</header>' +
+      '<div class="segmented" role="group" aria-label="문제 범위">' +
+        '<button type="button" data-quiz-mode="all" aria-pressed="' + (quiz.mode === 'all') + '">전체 문제</button>' +
+        '<button type="button" data-quiz-mode="review" aria-pressed="' + (quiz.mode === 'review') + '">틀린 문제<span class="num">' + missed + '</span></button></div>' +
+      (eras.length > 1 ? chipsMarkup(eras, quiz.era, '시대 선택') : '') + body;
+  }
+
+  // ───────── 내 기록 ─────────
+  const ME_TABS = ['saved', 'marked', 'missed'];
+  let meTab = 'saved';
+
+  function meView() {
+    const missed = missedQuestions();
+    const cardRow = (id) => {
+      const { topic, index } = cardOwner.get(id);
+      const title = index < topic.lessons.length ? topic.lessons[index][0] : '확인 퀴즈 · ' + topic.quiz[0];
+      return '<li><a class="row" href="' + topicHref(topic, index) + '" data-era="' + eraKey(topic.era) + '"><span class="era-badge" aria-hidden="true">' + eraShort(topic.era) + '</span>' +
+        '<span class="row-main"><strong>' + esc(title) + '</strong><span>' + esc(topic.title) + '</span></span><span class="row-meta">' + icon('right', 'icon-sm') + '</span></a></li>';
+    };
+    const missRow = (item) => '<li><div class="row" data-era="' + eraKey(item.era) + '"><span class="era-badge" aria-hidden="true">' + eraShort(item.era) + '</span>' +
+      '<span class="row-main"><strong>' + esc(item.prompt) + '</strong><span>' + esc(item.topic) + '</span></span><span class="row-meta is-bad num">' + missCount(item.id) + '회</span></div></li>';
+    const explore = '<a class="btn btn-primary" href="#explore">주제 보러 가기</a>';
+    const lists = {
+      saved: state.saved.length ? '<ul class="rows">' + state.saved.map(cardRow).join('') + '</ul>'
+        : emptyMarkup('bookmark', '저장한 카드가 없어요', '읽다가 다시 보고 싶은 장에서 저장을 눌러 보세요.', explore),
+      marked: state.marked.length ? '<ul class="rows">' + state.marked.map(cardRow).join('') + '</ul>'
+        : emptyMarkup('help', '헷갈림 표시한 카드가 없어요', '헷갈리는 장에 표시해 두면 여기에 모여요.', explore),
+      missed: missed.length ? '<div class="me-cta"><a class="btn btn-ghost btn-grow" href="#quiz/review">' + icon('retry', 'icon-sm') + '틀린 문제 다시 풀기</a></div><ul class="rows">' + missed.map(missRow).join('') + '</ul>'
+        : emptyMarkup('check', '틀린 문제가 없어요', '문제를 풀다 틀리면 여기에 모여요.', '<a class="btn btn-primary" href="#quiz">문제 풀러 가기</a>'),
+    };
+    const counts = { saved: state.saved.length, marked: state.marked.length, missed: missed.length };
+    const labels = { saved: '저장', marked: '헷갈림', missed: '틀린 문제' };
+    return '<header class="page-head"><h1>내 기록</h1></header>' +
+      '<dl class="stats">' + [[streakDays() + '일', '연속 학습'], [solvedTotal(), '푼 문제'], [topics.filter(topicDone).length + '/' + topics.length, '완료한 주제']]
+        .map(([value, label]) => '<div class="stat"><dt class="sr-only">' + label + '</dt><dd><strong class="num">' + value + '</strong><span aria-hidden="true">' + label + '</span></dd></div>').join('') + '</dl>' +
+      goalMarkup() +
+      '<div class="segmented me-tabs" role="group" aria-label="모아 둔 카드">' + ME_TABS.map((tab) =>
+        '<button type="button" data-me-tab="' + tab + '" aria-pressed="' + (tab === meTab) + '">' + labels[tab] + '<span class="num">' + counts[tab] + '</span></button>').join('') + '</div>' +
+      lists[meTab] +
+      '<div class="section-head"><h2 id="theme-label">화면 모드</h2></div><div class="segmented theme-choice" role="group" aria-labelledby="theme-label">' +
+      [['system', '기기 설정'], ['light', '라이트'], ['dark', '다크']].map(([choice, label]) =>
+        '<button type="button" data-theme-choice="' + choice + '" aria-pressed="' + (choice === themeChoice) + '">' + label + '</button>').join('') + '</div>';
+  }
+
+  // ───────── 탭 화면 그리기 ─────────
+  const view = $('view');
+  const tabbar = $('tabbar');
+  const TABS = { home: ['홈', homeView], explore: ['탐색', exploreView], quiz: ['퀴즈', quizView], me: ['내 기록', meView] };
+  const scrollTop = {};
+  let currentTab = 'home';
+
+  function renderTab(tab, { scroll = 'keep', enter = false } = {}) {
+    currentTab = tab;
+    document.title = (tab === 'home' ? '' : TABS[tab][0] + ' · ') + '역사한잔';
+    tabbar.querySelectorAll('[data-tab]').forEach((link) => {
+      if (link.dataset.tab === tab) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
     });
-    const nearest = visible.indexOf(Math.max(...visible));
-    if (active === nearest) return;
-    active = nearest;
-    updateControls();
+    view.innerHTML = TABS[tab][1]();
+    view.classList.toggle('view-enter', enter);
+    if (scroll === 'top') window.scrollTo(0, 0);
+    else if (scroll === 'restore') window.scrollTo(0, scrollTop[tab] ?? 0);
+  }
+
+  function focusIn(selector) {
+    const target = view.querySelector(selector);
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'nearest' });
+  }
+
+  view.addEventListener('click', (event) => {
+    const target = event.target.closest('button');
+    if (!target) return;
+    if (target.dataset.eraFilter !== undefined) {
+      if (currentTab === 'quiz') { quiz.era = target.dataset.eraFilter; buildDeck(); }
+      else { state.era = target.dataset.eraFilter; persist(); }
+      renderTab(currentTab);
+      focusIn('.chip[aria-pressed="true"]');
+    } else if (target.dataset.quizMode) {
+      setQuizMode(target.dataset.quizMode);
+      history.replaceState(null, '', quiz.mode === 'review' ? '#quiz/review' : '#quiz');
+      renderTab('quiz', { scroll: 'top' });
+      focusIn('[data-quiz-mode][aria-pressed="true"]');
+    } else if (target.dataset.quizMove) {
+      quiz.index = Math.max(0, Math.min(quiz.deck.length, quiz.index + Number(target.dataset.quizMove)));
+      renderTab('quiz', { scroll: 'top' });
+      focusIn('.q-prompt');
+    } else if (target.hasAttribute('data-quiz-restart')) {
+      quiz.deck.forEach((item) => answers.delete(item.id));
+      buildDeck();
+      renderTab('quiz', { scroll: 'top' });
+      focusIn('.q-prompt');
+    } else if (target.hasAttribute('data-quiz-retry')) {
+      answers.delete(quiz.deck[quiz.index].id);
+      renderTab('quiz');
+      focusIn('.option');
+    } else if (target.dataset.option !== undefined && currentTab === 'quiz') {
+      if (!answer(quiz.deck[quiz.index], Number(target.dataset.option))) return;
+      renderTab('quiz');
+      focusIn('.feedback');
+    } else if (target.hasAttribute('data-theme-toggle')) {
+      setTheme(isDark() ? 'light' : 'dark');
+      renderTab(currentTab);
+      focusIn('[data-theme-toggle]');
+    } else if (target.dataset.themeChoice) {
+      setTheme(target.dataset.themeChoice);
+      renderTab(currentTab);
+      focusIn('[data-theme-choice][aria-pressed="true"]');
+    } else if (target.dataset.meTab) {
+      meTab = target.dataset.meTab;
+      history.replaceState(null, '', '#me/' + meTab);
+      renderTab('me');
+      focusIn('[data-me-tab][aria-pressed="true"]');
+    }
   });
-}, { passive: true });
 
-reel.addEventListener('click', (event) => {
-  const button = event.target.closest('button');
-  if (!button) return;
-  if (button.hasAttribute('data-all')) {
-    era = '전체';
-    render();
-    return;
+  function setQuizMode(mode) {
+    if (quiz.mode === mode && quiz.deck) return;
+    quiz.mode = mode;
+    quiz.era = '전체';
+    buildDeck();
   }
-  const slide = button.closest('.slide');
-  const item = items[Number(slide?.dataset.index)];
-  if (!item) return;
-  const question = slide.querySelector('.question');
-  if (button.hasAttribute('data-retry')) {
-    answers.delete(item.id);
-    question.innerHTML = questionMarkup(item);
-    question.querySelector('button').focus({ preventScroll: true });
-    return;
-  }
-  if (!button.hasAttribute('data-option') || answers.has(item.id)) return;
-  const choice = Number(button.dataset.option);
-  answers.set(item.id, choice);
-  const today = updateProgress();
-  const solved = record.days[today] ??= [];
-  if (!solved.includes(item.id)) solved.push(item.id);
-  if (choice !== item.correct) record.missed[item.id] = (record.missed[item.id] ?? 0) + 1;
-  saveRecord();
-  question.innerHTML = questionMarkup(item);
-  const summary = question.querySelector('summary');
-  summary.focus({ preventScroll: true });
-  const bottom = question.querySelector('.feedback').getBoundingClientRect().bottom;
-  const extra = bottom - reel.getBoundingClientRect().bottom + 8;
-  if (extra > 0) reel.scrollBy({ top: extra, behavior: 'instant' });
-  $('status').textContent = (choice === item.correct ? '정답이에요. ' : '정답은 ' + item.options[item.correct] + '입니다. ') + item.explanation;
-  updateProgress();
-});
 
-$('previous').addEventListener('click', () => move(active - 1));
-$('next').addEventListener('click', () => move(active + 1));
-$('filters').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-era]');
-  if (!button) return;
-  era = button.dataset.era;
-  render();
-  $('filters').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
-});
-document.addEventListener('keydown', (event) => {
-  if (mode === 'home' || mode === 'concepts' || event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+  // 지금 탭을 다시 누르면 맨 위로 올라간다.
+  tabbar.addEventListener('click', (event) => {
+    const link = event.target.closest('[data-tab]');
+    if (!link || link.getAttribute('aria-current') !== 'page' || location.hash !== link.getAttribute('href')) return;
     event.preventDefault();
-    move(active + (event.key === 'ArrowUp' ? -1 : 1));
+    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  });
+
+  // ───────── 릴스 뷰어 ─────────
+  // 주제의 설명 장과 확인 퀴즈가 한 화면에 한 장씩 세로로 이어진다. 끝에 가까워지면 다음 주제를 덧붙이고,
+  // 마지막 주제 다음에는 첫 주제로 돌아가 끝없이 이어진다.
+  const viewer = $('viewer');
+  const feed = $('reels-feed');
+  const reels = { open: false, cards: [], active: -1, nextTopic: 0, observer: null };
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let routesHandled = 0;
+
+  function reelContent(id) {
+    const { topic, index } = cardOwner.get(id);
+    if (index === topic.lessons.length) {
+      const item = questionById.get(id);
+      return '<p class="reel-label">확인 퀴즈</p><h2>' + esc(item.prompt) + '</h2>' + optionsMarkup(item) +
+        feedbackMarkup(item, '<button type="button" class="link-btn" data-reel-reread>개념 다시 보기</button>');
+    }
+    const [title, body] = topic.lessons[index];
+    const paragraphs = body.replace(/(요\.)\s+/g, '$1\n').split('\n').map((line) => '<p>' + esc(line) + '</p>').join('');
+    return '<p class="reel-label num">개념 ' + (index + 1) + ' / ' + topic.lessons.length + '</p><h2>' + esc(title) + '</h2><div class="reel-text">' + paragraphs + '</div>';
   }
-});
-window.addEventListener('hashchange', route);
-window.addEventListener('focus', updateProgress);
-route();
 
-const picker = $('background-picker');
-const backgroundChoices = [...picker.querySelectorAll('[data-background]')];
-const backgroundKey = 'history-cafe-background-v1';
-let selection = 'cafe';
-
-function applyBackground(value) {
-  const photo = value.startsWith('data:image/jpeg;base64,');
-  selection = photo || backgroundChoices.some((button) => button.dataset.background === value) ? value : 'cafe';
-  $('home').dataset.background = photo ? 'custom' : selection;
-  if (photo) $('home').style.setProperty('--home-image', 'url("' + selection + '")');
-  else $('home').style.removeProperty('--home-image');
-  backgroundChoices.forEach((button) => button.setAttribute('aria-pressed', button.dataset.background === selection));
-  document.dispatchEvent(new Event('backgroundchange'));
-}
-
-function selectBackground(value) {
-  applyBackground(value);
-  try {
-    localStorage.setItem(backgroundKey, selection);
-    $('background-message').textContent = '배경을 적용했어요.';
-  } catch {
-    $('background-message').textContent = '이번 방문에 배경을 적용했어요. 이 브라우저에는 사진을 저장할 수 없어요.';
+  function appendTopic() {
+    const topic = topics[reels.nextTopic % topics.length];
+    reels.nextTopic += 1;
+    for (const id of cardIds(topic)) {
+      feed.insertAdjacentHTML('beforeend', '<article class="reel' + (quizIds.has(id) ? ' is-quiz' : '') + '" data-era="' + eraKey(topic.era) + '" data-index="' + reels.cards.length + '">' +
+        '<div class="reel-glow" aria-hidden="true"></div><div class="reel-content">' + reelContent(id) + '</div></article>');
+      reels.cards.push(id);
+      reels.observer.observe(feed.lastElementChild);
+    }
   }
-}
 
-try { applyBackground(localStorage.getItem(backgroundKey) ?? 'cafe'); } catch { applyBackground('cafe'); }
-$('background-button').addEventListener('click', () => {
-  $('background-message').textContent = '';
-  picker.showModal();
-});
-backgroundChoices.forEach((button) => button.addEventListener('click', () => selectBackground(button.dataset.background)));
-
-$('background-file').addEventListener('change', async (event) => {
-  const file = event.target.files[0];
-  if (!file) return;
-  const input = event.target;
-  const url = URL.createObjectURL(file);
-  input.disabled = true;
-  backgroundChoices.forEach((button) => { button.disabled = true; });
-  $('background-message').textContent = '사진을 불러오는 중이에요.';
-  try {
-    const photo = new Image();
-    photo.src = url;
-    await photo.decode();
-    const scale = Math.min(1, 1600 / Math.max(photo.naturalWidth, photo.naturalHeight));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(photo.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(photo.naturalHeight * scale));
-    const context = canvas.getContext('2d');
-    context.fillStyle = '#faf5eb';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(photo, 0, 0, canvas.width, canvas.height);
-    selectBackground(canvas.toDataURL('image/jpeg', .82));
-  } catch {
-    $('background-message').textContent = '이 사진을 열 수 없어요. JPG, PNG 또는 WebP 사진을 골라 주세요.';
-  } finally {
-    URL.revokeObjectURL(url);
-    input.value = '';
-    input.disabled = false;
-    backgroundChoices.forEach((button) => { button.disabled = false; });
+  // 위쪽 게이지는 지금 보는 주제에서 몇 번째 장인지 보여 준다. 끝없는 피드에서 주제 하나가 한 단위의 목표가 된다.
+  // 퀴즈까지 풀어 주제를 마치면 글자가 녹색으로 바뀐다.
+  function updateGauge() {
+    const { topic, index } = cardOwner.get(reels.cards[reels.active]);
+    const total = topic.lessons.length + 1;
+    $('gauge-fill').style.width = (index + 1) / total * 100 + '%';
+    $('gauge-label').textContent = (index + 1) + ' / ' + total;
+    $('reels-gauge').setAttribute('aria-valuemax', total);
+    $('reels-gauge').setAttribute('aria-valuenow', index + 1);
+    $('reels-gauge').classList.toggle('is-done', topicDone(topic));
   }
-});
+
+  function activate(index) {
+    if (index === reels.active || !reels.cards[index]) return;
+    const moved = reels.active >= 0;
+    reels.active = index;
+    const id = reels.cards[index];
+    const { topic, index: page } = cardOwner.get(id);
+    state.topic = topic.id;
+    state.last[topic.id] = id;
+    if (!state.seen.includes(id)) state.seen.push(id);
+    if (moved) state.tip = true;
+    persist();
+    history.replaceState(null, '', '#topic/' + topic.id + '/' + (page + 1));
+    document.title = topic.title + ' · 역사한잔';
+    $('reels-topic').dataset.era = eraKey(topic.era);
+    $('reels-seal').textContent = eraShort(topic.era);
+    $('reels-title').textContent = topic.title;
+    updateGauge();
+    $('reels-save').setAttribute('aria-pressed', state.saved.includes(id));
+    $('reels-mark').setAttribute('aria-pressed', state.marked.includes(id));
+    $('reels-hint').hidden = state.tip;
+    announce(topic.title + ', ' + (page < topic.lessons.length ? topic.lessons[page][0] : '확인 퀴즈'));
+    if (index >= reels.cards.length - 3) appendTopic();
+  }
+
+  function moveReel(index, instant) {
+    const slide = feed.children[index];
+    if (slide) feed.scrollTo({ top: slide.offsetTop, behavior: instant || reducedMotion.matches ? 'instant' : 'smooth' });
+  }
+
+  function openViewer(topic, page) {
+    const count = topic.lessons.length + 1;
+    const start = Number.isInteger(page) && page >= 1 && page <= count ? page - 1 : resumeIndex(topic);
+    reels.observer?.disconnect();
+    reels.observer = new IntersectionObserver((entries) => {
+      const entry = entries.find((item) => item.isIntersecting && item.intersectionRatio >= .6);
+      if (entry) activate(Number(entry.target.dataset.index));
+    }, { root: feed, threshold: .6 });
+    reels.cards = [];
+    reels.active = -1;
+    reels.nextTopic = topics.indexOf(topic);
+    feed.innerHTML = '';
+    if (!reels.open) {
+      reels.open = true;
+      viewer.hidden = false;
+      document.body.classList.add('viewer-open');
+      view.inert = true;
+      tabbar.inert = true;
+    }
+    appendTopic();
+    appendTopic();
+    applyTheme();
+    moveReel(start, true);
+    activate(start);
+    feed.focus({ preventScroll: true });
+  }
+
+  function hideViewer() {
+    reels.observer?.disconnect();
+    reels.open = false;
+    viewer.hidden = true;
+    feed.innerHTML = '';
+    document.body.classList.remove('viewer-open');
+    view.inert = false;
+    tabbar.inert = false;
+    applyTheme();
+  }
+
+  // 닫으면 들어오기 전 화면으로 돌아간다. 링크로 바로 들어온 경우에는 탭 화면으로 바꾼다.
+  function closeViewer() {
+    if (routesHandled > 1) history.back();
+    else location.replace('#' + currentTab);
+  }
+
+  $('reels-close').addEventListener('click', closeViewer);
+  for (const [buttonId, field, on] of [['reels-save', 'saved', '저장했어요.'], ['reels-mark', 'marked', '헷갈림에 모았어요.']]) {
+    $(buttonId).addEventListener('click', () => {
+      const id = reels.cards[reels.active];
+      const selected = state[field].includes(id);
+      state[field] = selected ? state[field].filter((item) => item !== id) : [...state[field], id];
+      persist();
+      $(buttonId).setAttribute('aria-pressed', !selected);
+      announce(selected ? '표시를 해제했어요.' : on);
+    });
+  }
+
+  feed.addEventListener('click', (event) => {
+    const slide = event.target.closest('.reel');
+    if (!slide) return;
+    const index = Number(slide.dataset.index);
+    const id = reels.cards[index];
+    const option = event.target.closest('[data-option]');
+    if (option) {
+      if (!answer(questionById.get(id), Number(option.dataset.option))) return;
+      slide.querySelector('.reel-content').innerHTML = reelContent(id);
+      updateGauge();
+      $('reels-mark').setAttribute('aria-pressed', state.marked.includes(reels.cards[reels.active]));
+      const feedback = slide.querySelector('.feedback');
+      feedback.focus({ preventScroll: true });
+      feedback.scrollIntoView({ block: 'nearest' });
+    } else if (event.target.closest('[data-reel-reread]')) {
+      moveReel(index - cardOwner.get(id).topic.lessons.length);
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (!reels.open || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'Escape') { event.preventDefault(); closeViewer(); return; }
+    if (event.target.closest?.('button, a')) return;
+    if (['ArrowDown', 'PageDown', ' '].includes(event.key)) { event.preventDefault(); moveReel(reels.active + 1); }
+    else if (['ArrowUp', 'PageUp'].includes(event.key)) { event.preventDefault(); moveReel(reels.active - 1); }
+  });
+  // 화면 높이가 바뀌면(주소창 접힘, 회전) 보던 장에 다시 맞춘다.
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    if (reels.open) resizeTimer = setTimeout(() => moveReel(reels.active, true), 120);
+  });
+
+  // ───────── 경로 ─────────
+  // #home · #explore · #quiz[/review] · #me[/saved|marked|missed] · #topic/<주제>/<장>
+  // 이전 버전의 주소(#exam, #review, #concepts…)는 새 주소로 바꿔 준다.
+  function legacyTarget([head, second, third]) {
+    if (head === 'exam') return '#quiz';
+    if (head === 'review') return '#quiz/review';
+    if (head !== 'concepts') return null;
+    if (second === 'saved') return '#me/saved';
+    const topic = topicById.get(second);
+    return topic ? topicHref(topic, Math.max(0, cardIds(topic).indexOf(third))) : '#explore';
+  }
+
+  function route() {
+    const parts = location.hash.slice(1).split('/');
+    const legacy = legacyTarget(parts);
+    if (legacy) { location.replace(legacy); return; }
+    routesHandled += 1;
+    const [head, second, third] = parts;
+
+    if (head === 'topic') {
+      const topic = topicById.get(second);
+      if (!topic) { location.replace('#explore'); return; }
+      if (!reels.open) scrollTop[currentTab] = window.scrollY;
+      if (!view.hasChildNodes()) renderTab(currentTab);
+      openViewer(topic, Number(third));
+      return;
+    }
+
+    const tab = Object.hasOwn(TABS, head) ? head : 'home';
+    if (head && tab !== head) history.replaceState(null, '', '#home'); // 모르는 주소는 홈으로 정리한다.
+    if (tab === 'quiz') {
+      // 다른 화면에서 틀린 문제로 들어올 때는 그사이 새로 틀린 문제까지 담아 목록을 다시 만든다.
+      if (second === 'review' && currentTab !== 'quiz') quiz.deck = null;
+      setQuizMode(second === 'review' ? 'review' : 'all');
+    }
+    if (tab === 'me' && ME_TABS.includes(second)) meTab = second;
+    if (reels.open) {
+      hideViewer();
+      renderTab(tab, { scroll: tab === currentTab ? 'keep' : 'top' });
+      view.focus({ preventScroll: true });
+      return;
+    }
+    if (view.hasChildNodes()) scrollTop[currentTab] = window.scrollY;
+    renderTab(tab, { scroll: 'restore', enter: true });
+  }
+
+  window.addEventListener('hashchange', route);
+  // 자정을 넘기거나 다른 탭에서 풀고 돌아왔을 때 오늘 기록을 다시 읽는다.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !reels.open && (currentTab === 'home' || currentTab === 'me')) renderTab(currentTab);
+  });
+  applyTheme();
+  route();
+})();
