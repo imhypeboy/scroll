@@ -359,16 +359,45 @@
   const TABS = { home: ['홈', homeView], explore: ['릴스', exploreView], quiz: ['퀴즈', quizView], me: ['내 기록', meView] };
   const scrollTop = {};
   let currentTab = 'home';
+  let homeIntroShown = false;
+  try { homeIntroShown = sessionStorage.getItem('history-cafe-home-intro') === 'seen'; } catch { /* This visit still gets one reveal. */ }
+
+  function revealHome() {
+    if (homeIntroShown) return;
+    homeIntroShown = true;
+    try { sessionStorage.setItem('history-cafe-home-intro', 'seen'); } catch { /* Keep the in-memory guard. */ }
+    if (reducedMotion.matches) return;
+
+    const home = document.body;
+    const photo = new Image();
+    let readyTimer;
+    let revealTimer;
+    const reveal = () => {
+      clearTimeout(readyTimer);
+      clearTimeout(revealTimer);
+      if (currentTab !== 'home') return;
+      home.classList.remove('home-photo-first');
+      home.classList.add('home-reveal');
+    };
+    home.classList.add('home-photo-first');
+    readyTimer = setTimeout(reveal, 500);
+    photo.src = 'palace-clear.webp';
+    photo.decode().then(() => {
+      if (home.classList.contains('home-photo-first')) revealTimer = setTimeout(reveal, 230);
+    }, reveal);
+  }
 
   function renderTab(tab, { scroll = 'keep', enter = false } = {}) {
     currentTab = tab;
     document.body.classList.toggle('home-page', tab === 'home');
+    if (tab !== 'home') document.body.classList.remove('home-photo-first', 'home-reveal');
     document.title = (tab === 'home' ? '' : TABS[tab][0] + ' · ') + '한국사 한컷';
     tabbar.querySelectorAll('[data-tab]').forEach((link) => {
       if (link.dataset.tab === tab) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
     view.innerHTML = TABS[tab][1]();
+    if (tab === 'home' && ['', '#home'].includes(location.hash)) revealHome();
     view.classList.toggle('view-enter', enter);
     if (scroll === 'top') window.scrollTo(0, 0);
     else if (scroll === 'restore') window.scrollTo(0, scrollTop[tab] ?? 0);
