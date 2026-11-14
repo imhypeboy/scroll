@@ -246,7 +246,7 @@
         '<span class="resume-cta"><span>' + (heroStarted ? '개념 이어보기' : started ? '다음 주제 시작' : '개념 공부 시작') + '</span>' + icon('arrow', 'icon-sm') + '</span></a>' +
       (missed ? '<div class="home-review"><a href="#quiz/review">' + icon('retry', 'icon-sm') + '<span>오답 복습 · ' + missed + '문제</span>' + icon('right', 'icon-sm') + '</a></div>' : '') +
       (upcoming.length ? '<section class="home-extra home-glass"><div class="section-head"><h2>다음에 볼 주제</h2><a href="#explore">전체 ' + topics.length + '개' + icon('right', 'icon-sm') + '</a></div><ul class="rows">' + upcoming.map(topicRow).join('') + '</ul></section>' : '') +
-      '<footer class="home-copyright"><p>© 2026 한국사 한컷 · 만든이 강종호</p><p>디자인·코드 무단 배포 금지</p></footer>';
+      '<footer class="home-copyright"><p>© 2026 한국사 한컷 · 만든이 강종호</p><p>사이트 디자인·코드의 무단 사용·복제·배포를 금지합니다.</p></footer>';
   }
 
   // ───────── 릴스 ─────────
