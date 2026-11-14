@@ -79,10 +79,15 @@
   } catch { /* 저장소를 쓸 수 없어도 이번 방문은 그대로 동작한다. */ }
 
   const recordKey = 'history-cafe-study-v1';
-  let record = { missed: {}, days: {} };
+  let record = { missed: {}, days: {}, reviewed: {} };
   try {
     const stored = JSON.parse(localStorage.getItem(recordKey));
-    if (stored && typeof stored.missed === 'object' && typeof stored.days === 'object' && stored.missed && stored.days) record = stored;
+    if (stored && typeof stored.missed === 'object' && typeof stored.days === 'object' && stored.missed && stored.days) {
+      record = { missed: stored.missed, days: stored.days, reviewed: {} };
+      for (const { id } of allQuestions) {
+        if (stored.reviewed?.[id] === true) record.reviewed[id] = true;
+      }
+    }
   } catch { /* 위와 같다. */ }
 
   const announce = (message) => { $('status').textContent = message; };
@@ -126,6 +131,7 @@
   const solvedTotal = () => new Set(Object.keys(record.days).flatMap(solvedOn)).size;
   const missCount = (id) => (Number.isFinite(record.missed[id]) ? record.missed[id] : 0);
   const missedQuestions = () => allQuestions.filter((item) => missCount(item.id) >= 1).sort((a, b) => missCount(b.id) - missCount(a.id));
+  const pendingReview = () => missedQuestions().filter((item) => !record.reviewed[item.id]);
   function streakDays() {
     let time = Date.now();
     if (!solvedOn(dayFormat.format(time)).length) time -= 864e5; // 오늘 아직 안 풀었으면 어제까지 이어진 날을 센다.
@@ -153,12 +159,12 @@
       '<span class="row-meta num' + (done ? ' is-done' : '') + '">' + (done ? icon('check', 'icon-sm') : '') + progressLabel(topic) + '</span></a></li>';
   }
 
-  function goalMarkup() {
+  function goalMarkup(withAction = false) {
     const count = todayCount();
     const note = count >= GOAL ? '오늘의 목표를 달성했어요.' : '퀴즈 ' + (GOAL - count) + '문제만 더 풀면 오늘 목표를 채워요.';
     return '<section class="goal" aria-label="오늘의 목표"><div class="goal-row"><strong>오늘의 목표</strong><span class="goal-num num"><b>' + Math.min(count, GOAL) + '</b>/ ' + GOAL + '문제</span></div>' +
       '<div class="bar" role="progressbar" aria-label="오늘 푼 문제" aria-valuemin="0" aria-valuemax="' + GOAL + '" aria-valuenow="' + Math.min(count, GOAL) + '"><span style="width:' + Math.min(100, count / GOAL * 100) + '%"></span></div>' +
-      '<p>' + note + '</p></section>';
+      '<p>' + note + '</p>' + (withAction ? '<a class="btn btn-primary" href="#quiz">퀴즈 풀기</a>' : '') + '</section>';
   }
 
   const chipsMarkup = (eras, selected, label) => '<div class="chips" role="group" aria-label="' + label + '">' +
@@ -197,11 +203,15 @@
     const day = dayFormat.format(new Date());
     if (!Array.isArray(record.days[day])) record.days[day] = [];
     if (!record.days[day].includes(item.id)) record.days[day].push(item.id);
-    if (!correct) record.missed[item.id] = missCount(item.id) + 1;
+    if (!correct) {
+      record.missed[item.id] = missCount(item.id) + 1;
+      delete record.reviewed[item.id];
+    } else if (missCount(item.id)) {
+      record.reviewed[item.id] = true;
+    }
     saveRecord();
     if (quizIds.has(item.id)) {
       state.attempts[item.id] = (state.attempts[item.id] || 0) + 1;
-      if (!correct && !state.marked.includes(item.id)) state.marked.push(item.id); // 틀린 개념 퀴즈는 헷갈림에 모은다.
       persist();
     }
     announce((correct ? '정답이에요. ' : '정답은 ' + item.options[item.correct] + '. ') + item.explanation);
@@ -218,7 +228,7 @@
     const upcoming = after.filter((topic) => topic !== hero).slice(0, 5);
     const heroIndex = resumeIndex(hero);
     const heroStarted = topicProgress(hero) > 0 && !topicDone(hero);
-    const missed = missedQuestions().length;
+    const missed = pendingReview().length;
 
     const rings = topicEras.map((era) => {
       const list = topics.filter((topic) => topic.era === era);
@@ -233,10 +243,10 @@
       '<button type="button" class="icon-btn" data-theme-toggle aria-label="' + (isDark() ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기') + '">' + icon(isDark() ? 'sun' : 'moon') + '</button></header>' +
       '<nav aria-label="시대별 진도"><ul class="rings">' + rings + '</ul></nav>' +
       '<a class="resume" href="' + topicHref(hero, heroIndex) + '" data-era="' + eraKey(hero.era) + '">' +
-        '<span class="resume-kicker">' + (heroStarted ? '이어서 보기' : started ? '다음 주제' : '여기서 시작해요') + ' · ' + esc(hero.era) + '</span>' +
+      '<span class="resume-kicker">' + (heroStarted ? '개념 이어서 보기' : started ? '다음 주제' : '개념 공부 시작') + ' · ' + esc(hero.era) + '</span>' +
         '<strong class="resume-title">' + esc(hero.title) + '</strong><span class="resume-sub">' + esc(hero.summary) + '</span>' + segmentsMarkup(hero) +
         '<span class="resume-cta"><span>' + (heroStarted && heroIndex > 0 ? (heroIndex + 1) + '번째 장부터 이어 보기' : '설명 ' + hero.lessons.length + '장 · 퀴즈 1개') + '</span>' + icon('arrow') + '</span></a>' +
-      goalMarkup() +
+      goalMarkup(true) +
       (missed ? '<a class="notice" href="#quiz/review">' + icon('retry') + '<span>틀린 문제 ' + missed + '개 다시 풀기</span>' + icon('right', 'icon-sm') + '</a>' : '') +
       (upcoming.length ? '<div class="section-head"><h2>다음에 볼 주제</h2><a href="#explore">전체 ' + topics.length + '개</a></div><ul class="rows">' + upcoming.map(topicRow).join('') + '</ul>' : '');
   }
@@ -244,7 +254,7 @@
   // ───────── 탐색 ─────────
   function exploreView() {
     const eras = state.era === '전체' ? topicEras : [state.era];
-    const tile = (topic) => '<li><a class="tile" href="' + topicHref(topic) + '" data-era="' + eraKey(topic.era) + '">' +
+    const tile = (topic) => '<li><a class="tile" href="' + topicHref(topic) + (state.era === '전체' ? '' : '/era') + '" data-era="' + eraKey(topic.era) + '">' +
       '<strong class="tile-title">' + esc(topic.title) + '</strong><span class="tile-sub">' + esc(topic.summary) + '</span>' +
       '<span class="tile-foot">' + segmentsMarkup(topic) + (topicDone(topic) ? icon('check') + '<span class="sr-only">완료</span>' : '') + '</span></a></li>';
     return '<header class="page-head"><h1>탐색</h1><span class="num">주제 ' + topics.filter(topicDone).length + ' / ' + topics.length + ' 완료</span></header>' +
@@ -258,7 +268,7 @@
 
   // ───────── 퀴즈 ─────────
   const quiz = { mode: 'all', era: '전체', index: 0, deck: null };
-  const quizBase = () => (quiz.mode === 'review' ? missedQuestions() : allQuestions);
+  const quizBase = () => (quiz.mode === 'review' ? pendingReview() : allQuestions);
   function buildDeck() {
     // 틀린 문제 목록은 푸는 동안 순서가 바뀌지 않도록 들어올 때 한 번 정한다.
     quiz.deck = quizBase().filter((item) => quiz.era === '전체' || item.era === quiz.era);
@@ -270,16 +280,21 @@
   function quizView() {
     if (!quiz.deck) buildDeck();
     const { deck, index } = quiz;
-    const missed = missedQuestions().length;
+    const missed = pendingReview().length;
     const eras = [...new Set(quizBase().map((item) => item.era))].sort(byEraOrder);
     let body;
     if (!deck.length) {
       body = quiz.mode === 'review' && quiz.era === '전체'
-        ? emptyMarkup('check', '틀린 문제가 없어요', '문제를 풀다 틀리면 여기에 모여요.', '<button type="button" class="btn btn-primary" data-quiz-mode="all">문제 풀러 가기</button>')
+        ? emptyMarkup('check', '복습할 문제가 없어요', '새로 틀린 문제는 여기에 모여요.', '<button type="button" class="btn btn-primary" data-quiz-mode="all">문제 풀러 가기</button>')
         : emptyMarkup('compass', '이 시대의 문제가 없어요', '다른 시대를 고르거나 전체를 봐 주세요.', '<button type="button" class="btn btn-ghost" data-era-filter="전체">전체 보기</button>');
     } else if (index >= deck.length) {
-      body = emptyMarkup('check', '마지막 문제까지 왔어요', '오늘 ' + todayCount() + '문제를 풀었어요.',
-        '<button type="button" class="btn btn-primary" data-quiz-restart>처음부터 다시 풀기</button><a class="btn btn-ghost" href="#me">내 기록 보기</a>');
+      const reviewing = quiz.mode === 'review';
+      const resolved = deck.filter((item) => record.reviewed[item.id]).length;
+      const retry = reviewing ? '남은 문제 다시 풀기' : '처음부터 다시 풀기';
+      body = emptyMarkup('check', reviewing ? '이번 복습을 마쳤어요' : '마지막 문제까지 왔어요',
+        reviewing ? '이번에 ' + resolved + '문제를 복습 완료했어요.' : '오늘 ' + todayCount() + '문제를 풀었어요.',
+        (!reviewing || missed ? '<button type="button" class="btn btn-primary" data-quiz-restart>' + retry + '</button>' : '') +
+        '<a class="btn btn-ghost" href="' + (reviewing ? '#me/missed' : '#me') + '">내 기록 보기</a>');
     } else {
       const item = deck[index];
       const links = (item.topicId ? '<a class="link-btn" href="#topic/' + item.topicId + '/1">개념 다시 보기</a>' : '') +
@@ -289,7 +304,8 @@
         '<p class="q-meta"><span class="era-dot" aria-hidden="true"></span>' + esc(item.era) + ' · ' + esc(item.topic) +
           (missCount(item.id) ? '<span class="q-miss num">' + missCount(item.id) + '회 틀림</span>' : '') + '</p>' +
         '<h2 class="q-prompt" tabindex="-1">' + esc(item.prompt) + '</h2>' +
-        '<p class="q-clue"><b>단서</b>' + esc(item.clue) + '</p>' + optionsMarkup(item) + feedbackMarkup(item, links) + '</article>' +
+        '<p class="q-clue"><b>단서</b>' + esc(item.clue) + '</p>' + optionsMarkup(item) + feedbackMarkup(item, links) +
+        (quiz.mode === 'review' && record.reviewed[item.id] ? '<p class="review-done">' + icon('check', 'icon-sm') + '복습 완료</p>' : '') + '</article>' +
         '<div class="quiz-actions"><button type="button" class="btn btn-ghost btn-icon" data-quiz-move="-1" aria-label="이전 문제"' + (index === 0 ? ' disabled' : '') + '>' + icon('left') + '</button>' +
         // 답을 고르기 전의 '다음'은 건너뛰기라서 조용한 버튼으로 두고, 답한 뒤에 채운 버튼으로 바꾼다.
         '<button type="button" class="btn btn-grow ' + (answers.has(item.id) ? 'btn-primary' : 'btn-ghost') + '" data-quiz-move="1">' +
@@ -315,14 +331,16 @@
         '<span class="row-main"><strong>' + esc(title) + '</strong><span>' + esc(topic.title) + '</span></span><span class="row-meta">' + icon('right', 'icon-sm') + '</span></a></li>';
     };
     const missRow = (item) => '<li><div class="row" data-era="' + eraKey(item.era) + '"><span class="era-badge" aria-hidden="true">' + eraShort(item.era) + '</span>' +
-      '<span class="row-main"><strong>' + esc(item.prompt) + '</strong><span>' + esc(item.topic) + '</span></span><span class="row-meta is-bad num">' + missCount(item.id) + '회</span></div></li>';
+      '<span class="row-main"><strong>' + esc(item.prompt) + '</strong><span>' + esc(item.topic) + ' · ' + missCount(item.id) + '회 틀림</span></span>' +
+      '<span class="row-meta ' + (record.reviewed[item.id] ? 'is-done">복습 완료' : 'is-bad">복습 대기') + '</span></div></li>';
     const explore = '<a class="btn btn-primary" href="#explore">주제 보러 가기</a>';
     const lists = {
       saved: state.saved.length ? '<ul class="rows">' + state.saved.map(cardRow).join('') + '</ul>'
         : emptyMarkup('bookmark', '저장한 카드가 없어요', '읽다가 다시 보고 싶은 장에서 저장을 눌러 보세요.', explore),
       marked: state.marked.length ? '<ul class="rows">' + state.marked.map(cardRow).join('') + '</ul>'
         : emptyMarkup('help', '헷갈림 표시한 카드가 없어요', '헷갈리는 장에 표시해 두면 여기에 모여요.', explore),
-      missed: missed.length ? '<div class="me-cta"><a class="btn btn-ghost btn-grow" href="#quiz/review">' + icon('retry', 'icon-sm') + '틀린 문제 다시 풀기</a></div><ul class="rows">' + missed.map(missRow).join('') + '</ul>'
+      missed: missed.length ? (pendingReview().length ? '<div class="me-cta"><a class="btn btn-ghost btn-grow" href="#quiz/review">' + icon('retry', 'icon-sm') + '틀린 문제 다시 풀기</a></div>' : '') +
+        '<ul class="rows">' + missed.map(missRow).join('') + '</ul>'
         : emptyMarkup('check', '틀린 문제가 없어요', '문제를 풀다 틀리면 여기에 모여요.', '<a class="btn btn-primary" href="#quiz">문제 풀러 가기</a>'),
     };
     const counts = { saved: state.saved.length, marked: state.marked.length, missed: missed.length };
@@ -385,6 +403,7 @@
       focusIn('.q-prompt');
     } else if (target.hasAttribute('data-quiz-restart')) {
       quiz.deck.forEach((item) => answers.delete(item.id));
+      if (quiz.mode === 'review') quiz.era = '전체';
       buildDeck();
       renderTab('quiz', { scroll: 'top' });
       focusIn('.q-prompt');
@@ -432,7 +451,7 @@
   // 마지막 주제 다음에는 첫 주제로 돌아가 끝없이 이어진다.
   const viewer = $('viewer');
   const feed = $('reels-feed');
-  const reels = { open: false, cards: [], active: -1, nextTopic: 0, observer: null };
+  const reels = { open: false, cards: [], active: -1, nextTopic: 0, era: null, observer: null };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let routesHandled = 0;
 
@@ -445,31 +464,55 @@
     }
     const [title, body] = topic.lessons[index];
     const paragraphs = body.replace(/(요\.)\s+/g, '$1\n').split('\n').map((line) => '<p>' + esc(line) + '</p>').join('');
-    return '<p class="reel-label num">개념 ' + (index + 1) + ' / ' + topic.lessons.length + '</p><h2>' + esc(title) + '</h2><div class="reel-text">' + paragraphs + '</div>';
+    return '<p class="reel-label">개념</p><h2>' + esc(title) + '</h2><div class="reel-text">' + paragraphs + '</div>';
+  }
+
+  const nextTopicAfter = (topic) => topics[(topics.indexOf(topic) + 1) % topics.length];
+  const outsideEra = (topic) => reels.era && topic.era !== reels.era;
+
+  function reelActions(id) {
+    if (!quizIds.has(id)) return '';
+    const { topic } = cardOwner.get(id);
+    const next = nextTopicAfter(topic);
+    const boundary = outsideEra(next);
+    const answered = answers.has(id) || cardDone(id);
+    const note = boundary && !answered ? '이 시대의 마지막 퀴즈예요.' : '';
+    if (!answered && !boundary) return '';
+    const label = boundary ? '다음 시대 계속 보기' : '다음 주제';
+    return '<div class="reel-actions">' + (note ? '<p>' + note + '</p>' : '') +
+      '<button type="button" class="glass reel-action" data-reel-next><span>' + label + ' · ' + esc(next.era) + '</span>' + icon('right', 'icon-sm') + '</button>' +
+      '<button type="button" class="link-btn" data-reel-finish>여기서 마치기</button></div>';
   }
 
   function appendTopic() {
     const topic = topics[reels.nextTopic % topics.length];
+    if (outsideEra(topic)) return;
     reels.nextTopic += 1;
     for (const id of cardIds(topic)) {
       feed.insertAdjacentHTML('beforeend', '<article class="reel' + (quizIds.has(id) ? ' is-quiz' : '') + '" data-era="' + eraKey(topic.era) + '" data-index="' + reels.cards.length + '">' +
-        '<div class="reel-glow" aria-hidden="true"></div><div class="reel-content">' + reelContent(id) + '</div></article>');
+        '<div class="reel-glow" aria-hidden="true"></div><div class="reel-content">' + reelContent(id) + reelActions(id) + '</div></article>');
       reels.cards.push(id);
       reels.observer.observe(feed.lastElementChild);
     }
   }
 
-  // 위쪽 게이지는 지금 보는 주제에서 몇 번째 장인지 보여 준다. 끝없는 피드에서 주제 하나가 한 단위의 목표가 된다.
-  // 퀴즈까지 풀어 주제를 마치면 글자가 녹색으로 바뀐다.
   function updateGauge() {
     const { topic, index } = cardOwner.get(reels.cards[reels.active]);
     const total = topic.lessons.length + 1;
-    $('gauge-fill').style.width = (index + 1) / total * 100 + '%';
-    $('gauge-label').textContent = (index + 1) + ' / ' + total;
-    $('reels-gauge').setAttribute('aria-valuemax', total);
-    $('reels-gauge').setAttribute('aria-valuenow', index + 1);
-    $('reels-gauge').classList.toggle('is-done', topicDone(topic));
+    const done = topicDone(topic);
+    const progress = topicProgress(topic);
+    const gauge = $('reels-gauge');
+    $('gauge-fill').style.width = progress / total * 100 + '%';
+    $('gauge-label').textContent = (index + 1) + '/' + total + '장';
+    const onQuiz = quizIds.has(reels.cards[reels.active]);
+    $('gauge-state').textContent = done ? '주제 완료' : onQuiz ? (cardDone(reels.cards[reels.active]) ? '퀴즈 풀이 완료' : '확인 퀴즈') : '학습 중';
+    gauge.setAttribute('aria-valuemax', total);
+    gauge.setAttribute('aria-valuenow', progress);
+    gauge.setAttribute('aria-valuetext', topic.title + ' · ' + progress + '/' + total + '장 학습' + (done ? ' · 주제 완료' : ''));
+    gauge.classList.toggle('is-done', done);
   }
+
+  const viewerHref = (topic, page) => topicHref(topic, page) + (reels.era ? '/era' : '');
 
   function activate(index) {
     if (index === reels.active || !reels.cards[index]) return;
@@ -482,7 +525,7 @@
     if (!state.seen.includes(id)) state.seen.push(id);
     if (moved) state.tip = true;
     persist();
-    history.replaceState(null, '', '#topic/' + topic.id + '/' + (page + 1));
+    history.replaceState(null, '', viewerHref(topic, page));
     document.title = topic.title + ' · 역사한잔';
     $('reels-topic').dataset.era = eraKey(topic.era);
     $('reels-seal').textContent = eraShort(topic.era);
@@ -500,7 +543,7 @@
     if (slide) feed.scrollTo({ top: slide.offsetTop, behavior: instant || reducedMotion.matches ? 'instant' : 'smooth' });
   }
 
-  function openViewer(topic, page) {
+  function openViewer(topic, page, scoped) {
     const count = topic.lessons.length + 1;
     const start = Number.isInteger(page) && page >= 1 && page <= count ? page - 1 : resumeIndex(topic);
     reels.observer?.disconnect();
@@ -511,6 +554,7 @@
     reels.cards = [];
     reels.active = -1;
     reels.nextTopic = topics.indexOf(topic);
+    reels.era = scoped ? topic.era : null;
     feed.innerHTML = '';
     if (!reels.open) {
       reels.open = true;
@@ -564,7 +608,9 @@
     const option = event.target.closest('[data-option]');
     if (option) {
       if (!answer(questionById.get(id), Number(option.dataset.option))) return;
-      slide.querySelector('.reel-content').innerHTML = reelContent(id);
+      for (const [position, card] of reels.cards.entries()) {
+        if (card === id) feed.children[position].querySelector('.reel-content').innerHTML = reelContent(id) + reelActions(id);
+      }
       updateGauge();
       $('reels-mark').setAttribute('aria-pressed', state.marked.includes(reels.cards[reels.active]));
       const feedback = slide.querySelector('.feedback');
@@ -572,6 +618,19 @@
       feedback.scrollIntoView({ block: 'nearest' });
     } else if (event.target.closest('[data-reel-reread]')) {
       moveReel(index - cardOwner.get(id).topic.lessons.length);
+      feed.focus({ preventScroll: true });
+    } else if (event.target.closest('[data-reel-finish]')) {
+      closeViewer();
+    } else if (event.target.closest('[data-reel-next]')) {
+      const { topic, index: page } = cardOwner.get(id);
+      if (outsideEra(nextTopicAfter(topic))) {
+        reels.era = null;
+        history.replaceState(null, '', viewerHref(topic, page));
+        slide.querySelector('.reel-actions').outerHTML = reelActions(id);
+      }
+      if (!feed.children[index + 1]) appendTopic();
+      feed.focus({ preventScroll: true });
+      moveReel(index + 1);
     }
   });
 
@@ -606,14 +665,14 @@
     const legacy = legacyTarget(parts);
     if (legacy) { location.replace(legacy); return; }
     routesHandled += 1;
-    const [head, second, third] = parts;
+    const [head, second, third, scope] = parts;
 
     if (head === 'topic') {
       const topic = topicById.get(second);
       if (!topic) { location.replace('#explore'); return; }
       if (!reels.open) scrollTop[currentTab] = window.scrollY;
       if (!view.hasChildNodes()) renderTab(currentTab);
-      openViewer(topic, Number(third));
+      openViewer(topic, Number(third), scope === 'era');
       return;
     }
 
@@ -627,7 +686,7 @@
     if (tab === 'me' && ME_TABS.includes(second)) meTab = second;
     if (reels.open) {
       hideViewer();
-      renderTab(tab, { scroll: tab === currentTab ? 'keep' : 'top' });
+      renderTab(tab, { scroll: tab === currentTab ? 'restore' : 'top' });
       view.focus({ preventScroll: true });
       return;
     }
