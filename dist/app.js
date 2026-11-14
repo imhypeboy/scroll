@@ -1,5 +1,5 @@
-// 역사한잔 화면 로직. 콘텐츠는 curriculum.js(historyCurriculum)와 questions.js(questions)에서 온다.
-// 화면: 홈 / 탐색 / 퀴즈 / 내 기록(하단 탭) + 세로로 넘기는 릴스 뷰어(전체 화면).
+// 한국사 한컷 화면 로직. 콘텐츠는 curriculum.js(historyCurriculum)와 questions.js(questions)에서 온다.
+// 화면: 홈 / 릴스 / 퀴즈 / 내 기록(하단 탭) + 세로로 넘기는 릴스 뷰어(전체 화면).
 (() => {
   'use strict';
 
@@ -8,13 +8,12 @@
 
   const ICONS = {
     home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-    compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+    reels: '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m10 8 6 4-6 4z"/>',
     quiz: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-    coffee: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zm13 1h2a2 2 0 1 1 0 4h-2M8 6V3m5 3V3"/>',
+    palace: '<path d="M3 11h18M5 11v9m14-9v9M3 20h18M9 20v-6h6v6M3 10c4-1 7-3 9-7 2 4 5 6 9 7"/>',
     up: '<path d="m6 15 6-6 6 6"/>',
     bookmark: '<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/>',
-    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 17h.01"/>',
     left: '<path d="m15 6-6 6 6 6"/>',
     right: '<path d="m9 6 6 6-6 6"/>',
     arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
@@ -57,14 +56,17 @@
 
   // ───────── 저장 (기존 키와 형식을 그대로 쓴다) ─────────
   const conceptKey = 'history-cafe-concepts-v1';
-  const state = { version: 1, era: '전체', topic: topics[0].id, last: {}, saved: [], marked: [], seen: [], attempts: {}, tip: false };
+  const state = { version: 1, era: '전체', topic: topics[0].id, last: {}, saved: [], seen: [], attempts: {}, tip: false };
   try {
     const stored = JSON.parse(localStorage.getItem(conceptKey));
     if (stored?.version === 1) {
       if (topicEras.includes(stored.era)) state.era = stored.era;
       if (topicById.has(stored.topic)) state.topic = stored.topic;
-      for (const field of ['saved', 'marked', 'seen']) {
+      for (const field of ['saved', 'seen']) {
         if (Array.isArray(stored[field])) state[field] = [...new Set(stored[field].filter((id) => cardOwner.has(id)))];
+      }
+      if (Array.isArray(stored.marked)) {
+        state.saved = [...new Set([...state.saved, ...stored.marked.filter((id) => cardOwner.has(id))])];
       }
       for (const topic of topics) {
         const last = stored.last?.[topic.id];
@@ -100,15 +102,15 @@
   }
 
   // ───────── 화면 모드 ─────────
-  // 고른 값이 없으면 기기 설정을 따른다. 첫 화면이 번쩍이지 않도록 index.html의 짧은 스크립트가 같은 계산을 먼저 한다.
+  // 기본은 다크이고, 사용자가 고른 화면 모드는 저장한다.
   const themeKey = 'history-cafe-theme-v1';
   const systemDark = matchMedia('(prefers-color-scheme: dark)');
   const themeMeta = document.querySelector('meta[name="theme-color"]');
-  let themeChoice = 'system';
+  let themeChoice = 'dark';
   try {
     const stored = localStorage.getItem(themeKey);
-    if (stored === 'light' || stored === 'dark') themeChoice = stored;
-  } catch { /* 기기 설정을 따른다. */ }
+    if (['light', 'dark', 'system'].includes(stored)) themeChoice = stored;
+  } catch { /* 기본 다크 모드를 사용한다. */ }
   const isDark = () => themeChoice === 'dark' || (themeChoice === 'system' && systemDark.matches);
   function applyTheme() {
     document.documentElement.dataset.theme = isDark() ? 'dark' : 'light';
@@ -117,8 +119,7 @@
   function setTheme(choice) {
     themeChoice = choice;
     try {
-      if (choice === 'system') localStorage.removeItem(themeKey);
-      else localStorage.setItem(themeKey, choice);
+      localStorage.setItem(themeKey, choice);
     } catch { /* 이번 방문에만 적용된다. */ }
     applyTheme();
   }
@@ -162,7 +163,7 @@
   function goalMarkup(withAction = false) {
     const count = todayCount();
     const note = count >= GOAL ? '오늘의 목표를 달성했어요.' : '퀴즈 ' + (GOAL - count) + '문제만 더 풀면 오늘 목표를 채워요.';
-    return '<section class="goal" aria-label="오늘의 목표"><div class="goal-row"><strong>오늘의 목표</strong><span class="goal-num num"><b>' + Math.min(count, GOAL) + '</b>/ ' + GOAL + '문제</span></div>' +
+    return '<section class="goal' + (withAction ? ' home-glass' : '') + '" aria-label="오늘의 목표"><div class="goal-row"><strong>오늘의 목표</strong><span class="goal-num num"><b>' + Math.min(count, GOAL) + '</b>/ ' + GOAL + '문제</span></div>' +
       '<div class="bar" role="progressbar" aria-label="오늘 푼 문제" aria-valuemin="0" aria-valuemax="' + GOAL + '" aria-valuenow="' + Math.min(count, GOAL) + '"><span style="width:' + Math.min(100, count / GOAL * 100) + '%"></span></div>' +
       '<p>' + note + '</p>' + (withAction ? '<a class="btn btn-primary" href="#quiz">퀴즈 풀기</a>' : '') + '</section>';
   }
@@ -239,25 +240,25 @@
         '<span class="ring-label num">' + (done === list.length ? '완료' : done + '/' + list.length) + '</span></a></li>';
     }).join('');
 
-    return '<header class="appbar"><h1 class="wordmark">' + icon('coffee') + '역사한잔</h1>' +
-      '<button type="button" class="icon-btn" data-theme-toggle aria-label="' + (isDark() ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기') + '">' + icon(isDark() ? 'sun' : 'moon') + '</button></header>' +
+    return '<header class="appbar"><h1 class="wordmark">' + icon('palace') + '한국사 한컷</h1>' +
+      '<button type="button" class="icon-btn home-glass" data-theme-toggle aria-label="' + (isDark() ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기') + '">' + icon(isDark() ? 'sun' : 'moon') + '</button></header>' +
       '<nav aria-label="시대별 진도"><ul class="rings">' + rings + '</ul></nav>' +
-      '<a class="resume" href="' + topicHref(hero, heroIndex) + '" data-era="' + eraKey(hero.era) + '">' +
+      '<div class="home-spacer" aria-hidden="true"></div><a class="resume home-glass" href="' + topicHref(hero, heroIndex) + '" data-era="' + eraKey(hero.era) + '">' +
       '<span class="resume-kicker">' + (heroStarted ? '개념 이어서 보기' : started ? '다음 주제' : '개념 공부 시작') + ' · ' + esc(hero.era) + '</span>' +
         '<strong class="resume-title">' + esc(hero.title) + '</strong><span class="resume-sub">' + esc(hero.summary) + '</span>' + segmentsMarkup(hero) +
         '<span class="resume-cta"><span>' + (heroStarted && heroIndex > 0 ? (heroIndex + 1) + '번째 장부터 이어 보기' : '설명 ' + hero.lessons.length + '장 · 퀴즈 1개') + '</span>' + icon('arrow') + '</span></a>' +
       goalMarkup(true) +
       (missed ? '<a class="notice" href="#quiz/review">' + icon('retry') + '<span>틀린 문제 ' + missed + '개 다시 풀기</span>' + icon('right', 'icon-sm') + '</a>' : '') +
-      (upcoming.length ? '<div class="section-head"><h2>다음에 볼 주제</h2><a href="#explore">전체 ' + topics.length + '개</a></div><ul class="rows">' + upcoming.map(topicRow).join('') + '</ul>' : '');
+      (upcoming.length ? '<section class="home-extra"><div class="section-head"><h2>다음에 볼 주제</h2><a href="#explore">전체 ' + topics.length + '개</a></div><ul class="rows">' + upcoming.map(topicRow).join('') + '</ul></section>' : '');
   }
 
-  // ───────── 탐색 ─────────
+  // ───────── 릴스 ─────────
   function exploreView() {
     const eras = state.era === '전체' ? topicEras : [state.era];
     const tile = (topic) => '<li><a class="tile" href="' + topicHref(topic) + (state.era === '전체' ? '' : '/era') + '" data-era="' + eraKey(topic.era) + '">' +
       '<strong class="tile-title">' + esc(topic.title) + '</strong><span class="tile-sub">' + esc(topic.summary) + '</span>' +
       '<span class="tile-foot">' + segmentsMarkup(topic) + (topicDone(topic) ? icon('check') + '<span class="sr-only">완료</span>' : '') + '</span></a></li>';
-    return '<header class="page-head"><h1>탐색</h1><span class="num">주제 ' + topics.filter(topicDone).length + ' / ' + topics.length + ' 완료</span></header>' +
+    return '<header class="page-head"><h1>릴스</h1><span class="num">주제 ' + topics.filter(topicDone).length + ' / ' + topics.length + ' 완료</span></header>' +
       chipsMarkup(topicEras, state.era, '시대 선택') +
       eras.map((era) => {
         const list = topics.filter((topic) => topic.era === era);
@@ -319,7 +320,7 @@
   }
 
   // ───────── 내 기록 ─────────
-  const ME_TABS = ['saved', 'marked', 'missed'];
+  const ME_TABS = ['saved', 'missed'];
   let meTab = 'saved';
 
   function meView() {
@@ -337,14 +338,12 @@
     const lists = {
       saved: state.saved.length ? '<ul class="rows">' + state.saved.map(cardRow).join('') + '</ul>'
         : emptyMarkup('bookmark', '저장한 카드가 없어요', '읽다가 다시 보고 싶은 장에서 저장을 눌러 보세요.', explore),
-      marked: state.marked.length ? '<ul class="rows">' + state.marked.map(cardRow).join('') + '</ul>'
-        : emptyMarkup('help', '헷갈림 표시한 카드가 없어요', '헷갈리는 장에 표시해 두면 여기에 모여요.', explore),
       missed: missed.length ? (pendingReview().length ? '<div class="me-cta"><a class="btn btn-ghost btn-grow" href="#quiz/review">' + icon('retry', 'icon-sm') + '틀린 문제 다시 풀기</a></div>' : '') +
         '<ul class="rows">' + missed.map(missRow).join('') + '</ul>'
         : emptyMarkup('check', '틀린 문제가 없어요', '문제를 풀다 틀리면 여기에 모여요.', '<a class="btn btn-primary" href="#quiz">문제 풀러 가기</a>'),
     };
-    const counts = { saved: state.saved.length, marked: state.marked.length, missed: missed.length };
-    const labels = { saved: '저장', marked: '헷갈림', missed: '틀린 문제' };
+    const counts = { saved: state.saved.length, missed: missed.length };
+    const labels = { saved: '저장', missed: '틀린 문제' };
     return '<header class="page-head"><h1>내 기록</h1></header>' +
       '<dl class="stats">' + [[streakDays() + '일', '연속 학습'], [solvedTotal(), '푼 문제'], [topics.filter(topicDone).length + '/' + topics.length, '완료한 주제']]
         .map(([value, label]) => '<div class="stat"><dt class="sr-only">' + label + '</dt><dd><strong class="num">' + value + '</strong><span aria-hidden="true">' + label + '</span></dd></div>').join('') + '</dl>' +
@@ -360,13 +359,14 @@
   // ───────── 탭 화면 그리기 ─────────
   const view = $('view');
   const tabbar = $('tabbar');
-  const TABS = { home: ['홈', homeView], explore: ['탐색', exploreView], quiz: ['퀴즈', quizView], me: ['내 기록', meView] };
+  const TABS = { home: ['홈', homeView], explore: ['릴스', exploreView], quiz: ['퀴즈', quizView], me: ['내 기록', meView] };
   const scrollTop = {};
   let currentTab = 'home';
 
   function renderTab(tab, { scroll = 'keep', enter = false } = {}) {
     currentTab = tab;
-    document.title = (tab === 'home' ? '' : TABS[tab][0] + ' · ') + '역사한잔';
+    document.body.classList.toggle('home-page', tab === 'home');
+    document.title = (tab === 'home' ? '' : TABS[tab][0] + ' · ') + '한국사 한컷';
     tabbar.querySelectorAll('[data-tab]').forEach((link) => {
       if (link.dataset.tab === tab) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
@@ -463,8 +463,13 @@
         feedbackMarkup(item, '<button type="button" class="link-btn" data-reel-reread>개념 다시 보기</button>');
     }
     const [title, body] = topic.lessons[index];
-    const paragraphs = body.replace(/(요\.)\s+/g, '$1\n').split('\n').map((line) => '<p>' + esc(line) + '</p>').join('');
-    return '<p class="reel-label">개념</p><h2>' + esc(title) + '</h2><div class="reel-text">' + paragraphs + '</div>';
+    const content = Array.isArray(body)
+      ? '<dl class="reel-points">' + body.map((point) => {
+        const [label, detail] = point.split('｜');
+        return '<div><dt>' + esc(label) + '</dt><dd>' + esc(detail) + '</dd></div>';
+      }).join('') + '</dl>'
+      : '<div class="reel-text">' + body.replace(/(요\.)\s+/g, '$1\n').split('\n').map((line) => '<p>' + esc(line) + '</p>').join('') + '</div>';
+    return '<p class="reel-label">개념</p><h2>' + esc(title) + '</h2>' + content;
   }
 
   const nextTopicAfter = (topic) => topics[(topics.indexOf(topic) + 1) % topics.length];
@@ -500,15 +505,15 @@
     const { topic, index } = cardOwner.get(reels.cards[reels.active]);
     const total = topic.lessons.length + 1;
     const done = topicDone(topic);
-    const progress = topicProgress(topic);
+    const position = index + 1;
     const gauge = $('reels-gauge');
-    $('gauge-fill').style.width = progress / total * 100 + '%';
+    $('gauge-fill').style.width = position / total * 100 + '%';
     $('gauge-label').textContent = (index + 1) + '/' + total + '장';
     const onQuiz = quizIds.has(reels.cards[reels.active]);
     $('gauge-state').textContent = done ? '주제 완료' : onQuiz ? (cardDone(reels.cards[reels.active]) ? '퀴즈 풀이 완료' : '확인 퀴즈') : '학습 중';
     gauge.setAttribute('aria-valuemax', total);
-    gauge.setAttribute('aria-valuenow', progress);
-    gauge.setAttribute('aria-valuetext', topic.title + ' · ' + progress + '/' + total + '장 학습' + (done ? ' · 주제 완료' : ''));
+    gauge.setAttribute('aria-valuenow', position);
+    gauge.setAttribute('aria-valuetext', topic.title + ' · ' + position + '/' + total + '장' + (done ? ' · 주제 완료' : ''));
     gauge.classList.toggle('is-done', done);
   }
 
@@ -526,13 +531,12 @@
     if (moved) state.tip = true;
     persist();
     history.replaceState(null, '', viewerHref(topic, page));
-    document.title = topic.title + ' · 역사한잔';
+    document.title = topic.title + ' · 한국사 한컷';
     $('reels-topic').dataset.era = eraKey(topic.era);
     $('reels-seal').textContent = eraShort(topic.era);
     $('reels-title').textContent = topic.title;
     updateGauge();
     $('reels-save').setAttribute('aria-pressed', state.saved.includes(id));
-    $('reels-mark').setAttribute('aria-pressed', state.marked.includes(id));
     $('reels-hint').hidden = state.tip;
     announce(topic.title + ', ' + (page < topic.lessons.length ? topic.lessons[page][0] : '확인 퀴즈'));
     if (index >= reels.cards.length - 3) appendTopic();
@@ -589,16 +593,14 @@
   }
 
   $('reels-close').addEventListener('click', closeViewer);
-  for (const [buttonId, field, on] of [['reels-save', 'saved', '저장했어요.'], ['reels-mark', 'marked', '헷갈림에 모았어요.']]) {
-    $(buttonId).addEventListener('click', () => {
-      const id = reels.cards[reels.active];
-      const selected = state[field].includes(id);
-      state[field] = selected ? state[field].filter((item) => item !== id) : [...state[field], id];
-      persist();
-      $(buttonId).setAttribute('aria-pressed', !selected);
-      announce(selected ? '표시를 해제했어요.' : on);
-    });
-  }
+  $('reels-save').addEventListener('click', () => {
+    const id = reels.cards[reels.active];
+    const selected = state.saved.includes(id);
+    state.saved = selected ? state.saved.filter((item) => item !== id) : [...state.saved, id];
+    persist();
+    $('reels-save').setAttribute('aria-pressed', !selected);
+    announce(selected ? '저장을 해제했어요.' : '저장했어요.');
+  });
 
   feed.addEventListener('click', (event) => {
     const slide = event.target.closest('.reel');
@@ -612,7 +614,6 @@
         if (card === id) feed.children[position].querySelector('.reel-content').innerHTML = reelContent(id) + reelActions(id);
       }
       updateGauge();
-      $('reels-mark').setAttribute('aria-pressed', state.marked.includes(reels.cards[reels.active]));
       const feedback = slide.querySelector('.feedback');
       feedback.focus({ preventScroll: true });
       feedback.scrollIntoView({ block: 'nearest' });
@@ -683,7 +684,10 @@
       if (second === 'review' && currentTab !== 'quiz') quiz.deck = null;
       setQuizMode(second === 'review' ? 'review' : 'all');
     }
-    if (tab === 'me' && ME_TABS.includes(second)) meTab = second;
+    if (tab === 'me' && second === 'marked') {
+      meTab = 'saved';
+      history.replaceState(null, '', '#me/saved');
+    } else if (tab === 'me' && ME_TABS.includes(second)) meTab = second;
     if (reels.open) {
       hideViewer();
       renderTab(tab, { scroll: tab === currentTab ? 'restore' : 'top' });
