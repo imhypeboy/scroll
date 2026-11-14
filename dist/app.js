@@ -158,12 +158,12 @@
       '<span class="row-meta num' + (done ? ' is-done' : '') + '">' + (done ? icon('check', 'icon-sm') : '') + progressLabel(topic) + '</span></a></li>';
   }
 
-  function goalMarkup(withAction = false) {
+  function goalMarkup() {
     const count = todayCount();
     const note = count >= GOAL ? '오늘의 목표를 달성했어요.' : '퀴즈 ' + (GOAL - count) + '문제만 더 풀면 오늘 목표를 채워요.';
-    return '<section class="goal' + (withAction ? ' home-glass' : '') + '" aria-label="오늘의 목표"><div class="goal-row"><strong>오늘의 목표</strong><span class="goal-num num"><b>' + Math.min(count, GOAL) + '</b>/ ' + GOAL + '문제</span></div>' +
+    return '<section class="goal" aria-label="오늘의 목표"><div class="goal-row"><strong>오늘의 목표</strong><span class="goal-num num"><b>' + Math.min(count, GOAL) + '</b>/ ' + GOAL + '문제</span></div>' +
       '<div class="bar" role="progressbar" aria-label="오늘 푼 문제" aria-valuemin="0" aria-valuemax="' + GOAL + '" aria-valuenow="' + Math.min(count, GOAL) + '"><span style="width:' + Math.min(100, count / GOAL * 100) + '%"></span></div>' +
-      '<p>' + note + '</p>' + (withAction ? '<a class="btn btn-primary" href="#quiz">퀴즈 풀기</a>' : '') + '</section>';
+      '<p>' + note + '</p><a class="btn btn-primary" href="#quiz">퀴즈 풀기</a></section>';
   }
 
   const chipsMarkup = (eras, selected, label) => '<div class="chips" role="group" aria-label="' + label + '">' +
@@ -224,7 +224,7 @@
     const at = topics.indexOf(current);
     const after = [...topics.slice(at + 1), ...topics.slice(0, at)].filter((topic) => !topicDone(topic));
     const hero = started && topicDone(current) && after.length ? after[0] : current;
-    const upcoming = after.filter((topic) => topic !== hero).slice(0, 5);
+    const upcoming = after.filter((topic) => topic !== hero).slice(0, 3);
     const heroIndex = resumeIndex(hero);
     const heroStarted = topicProgress(hero) > 0 && !topicDone(hero);
     const missed = pendingReview().length;
@@ -239,14 +239,13 @@
     }).join('');
 
     return '<header class="appbar"><h1 class="wordmark">' + icon('palace') + '한국사 한컷</h1></header>' +
-      '<nav aria-label="시대별 진도"><ul class="rings">' + rings + '</ul></nav>' +
       '<div class="home-spacer" aria-hidden="true"></div><a class="resume home-glass" href="' + topicHref(hero, heroIndex) + '" data-era="' + eraKey(hero.era) + '">' +
-      '<span class="resume-kicker">' + (heroStarted ? '개념 이어서 보기' : started ? '다음 주제' : '개념 공부 시작') + ' · ' + esc(hero.era) + '</span>' +
-        '<strong class="resume-title">' + esc(hero.title) + '</strong><span class="resume-sub">' + esc(hero.summary) + '</span>' + segmentsMarkup(hero) +
-        '<span class="resume-cta"><span>' + (heroStarted && heroIndex > 0 ? (heroIndex + 1) + '번째 장부터 이어 보기' : '설명 ' + hero.lessons.length + '장 · 퀴즈 1개') + '</span>' + icon('arrow') + '</span></a>' +
-      goalMarkup(true) +
-      (missed ? '<a class="notice home-glass" href="#quiz/review">' + icon('retry') + '<span>틀린 문제 ' + missed + '개 다시 풀기</span>' + icon('right', 'icon-sm') + '</a>' : '') +
-      (upcoming.length ? '<section class="home-extra"><div class="section-head"><h2>다음에 볼 주제</h2><a href="#explore">전체 ' + topics.length + '개</a></div><ul class="rows">' + upcoming.map(topicRow).join('') + '</ul></section>' : '');
+      '<span class="resume-kicker">' + esc(hero.era) + (heroStarted ? ' · ' + (heroIndex + 1) + '번째 장' : '') + '</span>' +
+        '<strong class="resume-title">' + esc(hero.title) + '</strong>' +
+        '<span class="resume-cta"><span>' + (heroStarted ? '개념 이어보기' : started ? '다음 주제 시작' : '개념 공부 시작') + '</span>' + icon('arrow', 'icon-sm') + '</span></a>' +
+      (missed ? '<div class="home-review"><a href="#quiz/review">' + icon('retry', 'icon-sm') + '<span>오답 복습 · ' + missed + '문제</span>' + icon('right', 'icon-sm') + '</a></div>' : '') +
+      (upcoming.length ? '<section class="home-extra home-glass"><div class="section-head"><h2>다음에 볼 주제</h2><a href="#explore">전체 ' + topics.length + '개' + icon('right', 'icon-sm') + '</a></div><ul class="rows">' + upcoming.map(topicRow).join('') + '</ul></section>' : '') +
+      '<nav class="home-eras" aria-label="시대별 진도"><h2>시대별 진도</h2><ul class="rings">' + rings + '</ul></nav>';
   }
 
   // ───────── 릴스 ─────────
