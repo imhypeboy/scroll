@@ -148,23 +148,6 @@
   // ───────── 공통 조각 ─────────
   const segmentsMarkup = (topic) => '<span class="segments" aria-hidden="true">' +
     cardIds(topic).map((id) => '<span class="seg' + (cardDone(id) ? ' is-done' : '') + '"></span>').join('') + '</span>';
-  const progressLabel = (topic) => (topicDone(topic) ? '완료' : topicProgress(topic) + '/' + (topic.lessons.length + 1) + '장');
-
-  function topicRow(topic) {
-    const done = topicDone(topic);
-    return '<li><a class="row" href="' + topicHref(topic) + '" data-era="' + eraKey(topic.era) + '">' +
-      '<span class="era-badge" aria-hidden="true">' + eraShort(topic.era) + '</span>' +
-      '<span class="row-main"><strong>' + esc(topic.title) + '</strong><span>' + esc(topic.summary) + '</span></span>' +
-      '<span class="row-meta num' + (done ? ' is-done' : '') + '">' + (done ? icon('check', 'icon-sm') : '') + progressLabel(topic) + '</span></a></li>';
-  }
-
-  function goalMarkup() {
-    const count = todayCount();
-    const note = count >= GOAL ? '오늘의 목표를 달성했어요.' : '퀴즈 ' + (GOAL - count) + '문제만 더 풀면 오늘 목표를 채워요.';
-    return '<section class="goal" aria-label="오늘의 목표"><div class="goal-row"><strong>오늘의 목표</strong><span class="goal-num num"><b>' + Math.min(count, GOAL) + '</b>/ ' + GOAL + '문제</span></div>' +
-      '<div class="bar" role="progressbar" aria-label="오늘 푼 문제" aria-valuemin="0" aria-valuemax="' + GOAL + '" aria-valuenow="' + Math.min(count, GOAL) + '"><span style="width:' + Math.min(100, count / GOAL * 100) + '%"></span></div>' +
-      '<p>' + note + '</p><a class="btn btn-primary" href="#quiz">퀴즈 풀기</a></section>';
-  }
 
   const chipsMarkup = (eras, selected, label) => '<div class="chips" role="group" aria-label="' + label + '">' +
     ['전체', ...eras].map((era) => '<button type="button" class="chip" data-era-filter="' + esc(era) + '" aria-pressed="' + (era === selected) + '">' + esc(era) + '</button>').join('') + '</div>';
@@ -224,7 +207,7 @@
     const at = topics.indexOf(current);
     const after = [...topics.slice(at + 1), ...topics.slice(0, at)].filter((topic) => !topicDone(topic));
     const hero = started && topicDone(current) && after.length ? after[0] : current;
-    const upcoming = after.filter((topic) => topic !== hero).slice(0, 3);
+    const next = after.find((topic) => topic !== hero);
     const heroIndex = resumeIndex(hero);
     const heroStarted = topicProgress(hero) > 0 && !topicDone(hero);
     const missed = pendingReview().length;
@@ -245,7 +228,7 @@
         '<strong class="resume-title">' + esc(hero.title) + '</strong>' +
         '<span class="resume-cta"><span>' + (heroStarted ? '개념 이어보기' : started ? '다음 주제 시작' : '개념 공부 시작') + '</span>' + icon('arrow', 'icon-sm') + '</span></a>' +
       (missed ? '<div class="home-review"><a href="#quiz/review">' + icon('retry', 'icon-sm') + '<span>오답 복습 · ' + missed + '문제</span>' + icon('right', 'icon-sm') + '</a></div>' : '') +
-      (upcoming.length ? '<section class="home-extra home-glass"><div class="section-head"><h2>다음에 볼 주제</h2><a href="#explore">전체 ' + topics.length + '개' + icon('right', 'icon-sm') + '</a></div><ul class="rows">' + upcoming.map(topicRow).join('') + '</ul></section>' : '') +
+      (next ? '<a class="home-next" href="' + topicHref(next) + '"><span>다음 주제</span><strong>' + esc(next.title) + '</strong>' + icon('right', 'icon-sm') + '</a>' : '') +
       '<footer class="home-copyright"><p>© 2026 한국사 한컷 · 만든이 강종호</p><p>사이트 디자인·코드의 무단 사용·복제·배포를 금지합니다.</p></footer>';
   }
 
@@ -297,8 +280,7 @@
       const item = deck[index];
       const links = (item.topicId ? '<a class="link-btn" href="#topic/' + item.topicId + '/1">개념 다시 보기</a>' : '') +
         '<button type="button" class="link-btn" data-quiz-retry>다시 풀기</button>';
-      body = '<div class="bar is-thin" aria-hidden="true"><span style="width:' + ((index + 1) / deck.length * 100) + '%"></span></div>' +
-        '<article class="question" data-era="' + eraKey(item.era) + '" data-question="' + item.id + '">' +
+      body = '<article class="question" data-era="' + eraKey(item.era) + '" data-question="' + item.id + '">' +
         '<p class="q-meta"><span class="era-dot" aria-hidden="true"></span>' + esc(item.era) + ' · ' + esc(item.topic) +
           (missCount(item.id) ? '<span class="q-miss num">' + missCount(item.id) + '회 틀림</span>' : '') + '</p>' +
         '<h2 class="q-prompt" tabindex="-1">' + esc(item.prompt) + '</h2>' +
@@ -310,18 +292,21 @@
         (index === deck.length - 1 ? '마무리' : answers.has(item.id) ? '다음 문제' : '건너뛰기') + icon('right', 'icon-sm') + '</button></div>';
     }
     return '<header class="page-head"><h1>퀴즈</h1>' + (deck.length && index < deck.length ? '<span class="num">' + (index + 1) + ' / ' + deck.length + '</span>' : '') + '</header>' +
+      '<details class="quiz-scope"><summary><span class="sr-only">문제 범위: </span>' + (quiz.mode === 'review' ? '틀린 문제' : '전체 문제') +
+      (quiz.era === '전체' ? '' : ' · ' + esc(quiz.era)) + icon('right', 'icon-sm') + '</summary>' +
       '<div class="segmented" role="group" aria-label="문제 범위">' +
         '<button type="button" data-quiz-mode="all" aria-pressed="' + (quiz.mode === 'all') + '">전체 문제</button>' +
         '<button type="button" data-quiz-mode="review" aria-pressed="' + (quiz.mode === 'review') + '">틀린 문제<span class="num">' + missed + '</span></button></div>' +
-      (eras.length > 1 ? chipsMarkup(eras, quiz.era, '시대 선택') : '') + body;
+      (eras.length > 1 || quiz.era !== '전체' ? chipsMarkup(eras, quiz.era, '시대 선택') : '') + '</details>' + body;
   }
 
   // ───────── 내 기록 ─────────
   const ME_TABS = ['saved', 'missed'];
-  let meTab = 'saved';
+  let meTab = pendingReview().length ? 'missed' : 'saved';
 
   function meView() {
     const missed = missedQuestions();
+    const pending = pendingReview().length;
     const cardRow = (id) => {
       const { topic, index } = cardOwner.get(id);
       const title = index < topic.lessons.length ? topic.lessons[index][0] : '확인 퀴즈 · ' + topic.quiz[0];
@@ -331,20 +316,18 @@
     const missRow = (item) => '<li><div class="row" data-era="' + eraKey(item.era) + '"><span class="era-badge" aria-hidden="true">' + eraShort(item.era) + '</span>' +
       '<span class="row-main"><strong>' + esc(item.prompt) + '</strong><span>' + esc(item.topic) + ' · ' + missCount(item.id) + '회 틀림</span></span>' +
       '<span class="row-meta ' + (record.reviewed[item.id] ? 'is-done">복습 완료' : 'is-bad">복습 대기') + '</span></div></li>';
-    const explore = '<a class="btn btn-primary" href="#explore">주제 보러 가기</a>';
+    const explore = '<a class="btn btn-ghost" href="#explore">주제 보러 가기</a>';
     const lists = {
       saved: state.saved.length ? '<ul class="rows">' + state.saved.map(cardRow).join('') + '</ul>'
         : emptyMarkup('bookmark', '저장한 카드가 없어요', '읽다가 다시 보고 싶은 장에서 저장을 눌러 보세요.', explore),
-      missed: missed.length ? (pendingReview().length ? '<div class="me-cta"><a class="btn btn-ghost btn-grow" href="#quiz/review">' + icon('retry', 'icon-sm') + '틀린 문제 다시 풀기</a></div>' : '') +
-        '<ul class="rows">' + missed.map(missRow).join('') + '</ul>'
-        : emptyMarkup('check', '틀린 문제가 없어요', '문제를 풀다 틀리면 여기에 모여요.', '<a class="btn btn-primary" href="#quiz">문제 풀러 가기</a>'),
+      missed: missed.length ? '<ul class="rows">' + missed.map(missRow).join('') + '</ul>'
+        : emptyMarkup('check', '틀린 문제가 없어요', '문제를 풀다 틀리면 여기에 모여요.', '<a class="btn btn-ghost" href="#quiz">문제 풀러 가기</a>'),
     };
     const counts = { saved: state.saved.length, missed: missed.length };
     const labels = { saved: '저장', missed: '틀린 문제' };
     return '<header class="page-head"><h1>내 기록</h1></header>' +
-      '<dl class="stats">' + [[streakDays() + '일', '연속 학습'], [solvedTotal(), '푼 문제'], [topics.filter(topicDone).length + '/' + topics.length, '완료한 주제']]
-        .map(([value, label]) => '<div class="stat"><dt class="sr-only">' + label + '</dt><dd><strong class="num">' + value + '</strong><span aria-hidden="true">' + label + '</span></dd></div>').join('') + '</dl>' +
-      goalMarkup() +
+      (pending ? '<div class="me-cta"><a class="btn btn-primary btn-grow" href="#quiz/review">' + icon('retry', 'icon-sm') + '오답 ' + pending + '문제 다시 풀기</a></div>' : '') +
+      '<p class="record-summary">연속 ' + streakDays() + '일 · 오늘 ' + todayCount() + '/' + GOAL + '문제 · 총 ' + solvedTotal() + '문제 · 주제 ' + topics.filter(topicDone).length + '/' + topics.length + '</p>' +
       '<div class="segmented me-tabs" role="group" aria-label="모아 둔 카드">' + ME_TABS.map((tab) =>
         '<button type="button" data-me-tab="' + tab + '" aria-pressed="' + (tab === meTab) + '">' + labels[tab] + '<span class="num">' + counts[tab] + '</span></button>').join('') + '</div>' +
       lists[meTab] +
@@ -417,12 +400,12 @@
       if (currentTab === 'quiz') { quiz.era = target.dataset.eraFilter; buildDeck(); }
       else { state.era = target.dataset.eraFilter; persist(); }
       renderTab(currentTab);
-      focusIn('.chip[aria-pressed="true"]');
+      focusIn(currentTab === 'quiz' ? '.quiz-scope summary' : '.chip[aria-pressed="true"]');
     } else if (target.dataset.quizMode) {
       setQuizMode(target.dataset.quizMode);
       history.replaceState(null, '', quiz.mode === 'review' ? '#quiz/review' : '#quiz');
       renderTab('quiz', { scroll: 'top' });
-      focusIn('[data-quiz-mode][aria-pressed="true"]');
+      focusIn('.quiz-scope summary');
     } else if (target.dataset.quizMove) {
       quiz.index = Math.max(0, Math.min(quiz.deck.length, quiz.index + Number(target.dataset.quizMove)));
       renderTab('quiz', { scroll: 'top' });
@@ -709,7 +692,7 @@
     if (tab === 'me' && second === 'marked') {
       meTab = 'saved';
       history.replaceState(null, '', '#me/saved');
-    } else if (tab === 'me' && ME_TABS.includes(second)) meTab = second;
+    } else if (tab === 'me') meTab = ME_TABS.includes(second) ? second : pendingReview().length ? 'missed' : 'saved';
     if (reels.open) {
       hideViewer();
       renderTab(tab, { scroll: tab === currentTab ? 'restore' : 'top' });
