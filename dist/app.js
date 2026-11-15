@@ -279,7 +279,7 @@
     const total = examTotals.get(era);
     if (!total) continue;
     const wallpaper = {
-      era, id, title, required: Math.min(milestone ?? total, total),
+      era, id, title, required: Math.min(milestone, total),
       path: 'wallpapers/' + id + '.webp',
       thumb: 'wallpapers/' + id + '-thumb.webp',
     };
@@ -323,7 +323,7 @@
           '" aria-pressed="' + selected + '">' + details + '</button>'
         : '<div class="wallpaper-tile is-locked">' + details + '</div>') + '</li>';
     };
-    return '<div class="wallpapers"><p class="wallpaper-help">시대별 기출을 풀면 새 홈 배경이 열려요. 같은 문제는 한 번만 세어요.</p>' +
+    return '<div class="wallpapers"><p class="wallpaper-help">같은 시대의 기출 5문제를 풀면 첫 배경이 열려요. 문제마다 한 번만 세어요.</p>' +
       [['기본 배경', [defaultWallpaper]], ...wallpapersByEra].map(([era, list]) =>
         '<section><h2>' + esc(era) + '</h2><ul class="wallpaper-grid">' + list.map(tile).join('') + '</ul></section>').join('') + '</div>';
   }
