@@ -501,7 +501,8 @@ body.viewer-open { overflow: hidden; }
 }
 
 .home-page .shell { position: relative; isolation: isolate; }
-.home-page #view { display: flex; flex-direction: column; min-height: 100dvh; }
+.home-page .home-content { min-height: 100dvh; }
+.home-page .tabbar { background: #221f21; }
 .home-page .shell::before {
   content: "";
   position: fixed;
@@ -581,7 +582,7 @@ body.viewer-open { overflow: hidden; }
   display: grid;
   gap: 4px;
   justify-items: end;
-  margin: auto var(--gutter) 0;
+  margin: 0 var(--gutter);
   padding-top: var(--s5);
   color: #fffaf6;
   font-size: var(--text-label);
