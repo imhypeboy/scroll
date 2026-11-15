@@ -127,7 +127,8 @@
   const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
   const solvedOn = (day) => (Array.isArray(record.days[day]) ? record.days[day] : []);
   const todayCount = () => solvedOn(dayFormat.format(new Date())).length;
-  const solvedTotal = () => new Set(Object.keys(record.days).flatMap(solvedOn)).size;
+  const solvedIds = () => new Set(Object.keys(record.days).flatMap(solvedOn));
+  const solvedTotal = () => solvedIds().size;
   const missCount = (id) => (Number.isFinite(record.missed[id]) ? record.missed[id] : 0);
   const missedQuestions = () => allQuestions.filter((item) => missCount(item.id) >= 1).sort((a, b) => missCount(b.id) - missCount(a.id));
   const pendingReview = () => missedQuestions().filter((item) => !record.reviewed[item.id]);
@@ -266,8 +267,87 @@
       }).join('');
   }
 
+  // ───────── 홈 배경 보상 ─────────
+  const wallpaperKey = 'history-cafe-wallpaper-v1';
+  const defaultWallpaper = { id: 'palace', title: '가을 궁궐', path: 'palace-clear.webp', thumb: 'palace-clear.webp' };
+  const examTotals = new Map();
+  for (const item of examOriginal) examTotals.set(item.era, (examTotals.get(item.era) ?? 0) + 1);
+
+  const wallpapersByEra = new Map();
+  const wallpaperById = new Map([[defaultWallpaper.id, defaultWallpaper]]);
+  for (const [era, id, title, milestone] of homeWallpapers) {
+    const total = examTotals.get(era);
+    if (!total) continue;
+    const wallpaper = {
+      era, id, title, required: Math.min(milestone ?? total, total),
+      path: 'wallpapers/' + id + '.webp',
+      thumb: 'wallpapers/' + id + '-thumb.webp',
+    };
+    if (!wallpapersByEra.has(era)) wallpapersByEra.set(era, []);
+    wallpapersByEra.get(era).push(wallpaper);
+    wallpaperById.set(id, wallpaper);
+  }
+  function wallpaperProgress() {
+    const solved = solvedIds();
+    const progress = new Map();
+    for (const item of examOriginal) {
+      if (solved.has(item.id)) progress.set(item.era, (progress.get(item.era) ?? 0) + 1);
+    }
+    return progress;
+  }
+  const isUnlocked = (wallpaper, progress) => !wallpaper.era || (progress.get(wallpaper.era) ?? 0) >= wallpaper.required;
+  let activeWallpaper = defaultWallpaper;
+  try {
+    const stored = wallpaperById.get(localStorage.getItem(wallpaperKey));
+    if (stored && isUnlocked(stored, wallpaperProgress())) activeWallpaper = stored;
+  } catch { /* 기본 배경을 사용한다. */ }
+
+  function applyWallpaper() {
+    const root = document.documentElement;
+    root.dataset.homeWallpaper = activeWallpaper.id;
+    root.style.setProperty('--home-wallpaper', 'url("' + activeWallpaper.path + '")');
+  }
+
+  function wallpapersView() {
+    const progress = wallpaperProgress();
+    const tile = (wallpaper) => {
+      const unlocked = isUnlocked(wallpaper, progress);
+      const selected = activeWallpaper === wallpaper;
+      const count = progress.get(wallpaper.era) ?? 0;
+      const details = '<img src="' + wallpaper.thumb + '" alt="" loading="lazy" decoding="async">' +
+        '<span class="wallpaper-text"><strong>' + esc(wallpaper.title) + '</strong><span>' +
+        (selected ? '사용 중' : unlocked ? '홈에 적용' :
+          '잠김 · ' + count + '/' + wallpaper.required + '문제') + '</span></span>';
+      return '<li>' + (unlocked
+        ? '<button class="wallpaper-tile" type="button" data-wallpaper="' + wallpaper.id +
+          '" aria-pressed="' + selected + '">' + details + '</button>'
+        : '<div class="wallpaper-tile is-locked">' + details + '</div>') + '</li>';
+    };
+    return '<div class="wallpapers"><p class="wallpaper-help">시대별 기출을 풀면 새 홈 배경이 열려요. 같은 문제는 한 번만 세어요.</p>' +
+      [['기본 배경', [defaultWallpaper]], ...wallpapersByEra].map(([era, list]) =>
+        '<section><h2>' + esc(era) + '</h2><ul class="wallpaper-grid">' + list.map(tile).join('') + '</ul></section>').join('') + '</div>';
+  }
+
+  function quizWallpaperSummary(deck) {
+    const progress = wallpaperProgress();
+    if (quiz.earned.size) {
+      return '<aside class="quiz-reward"><div><strong>새 홈 배경을 열었어요</strong><p>' +
+        [...quiz.earned].map((wallpaper) => esc(wallpaper.title)).join(' · ') +
+        '</p></div><a class="btn btn-ghost" href="#me/backgrounds">배경 보기</a></aside>';
+    }
+    const eras = [...new Set(deck.map((item) => item.era))];
+    const upcoming = eras.flatMap((era) => (wallpapersByEra.get(era) ?? []).filter((wallpaper) => !isUnlocked(wallpaper, progress)));
+    const remaining = (wallpaper) => wallpaper.required - (progress.get(wallpaper.era) ?? 0);
+    upcoming.sort((a, b) => remaining(a) - remaining(b));
+    if (!upcoming.length) return '';
+    const next = upcoming[0];
+    return '<aside class="quiz-reward"><div><strong>' + esc(next.title) +
+      '</strong><p>' + esc(next.era) + ' 기출 ' + remaining(next) + '문제를 더 풀면 열려요.</p></div>' +
+      '<a class="btn btn-ghost" href="#me/backgrounds">배경 보기</a></aside>';
+  }
+
   // ───────── 퀴즈 ─────────
-  const quiz = { mode: 'all', era: '전체', index: 0, offset: 0, deck: null, pool: [] };
+  const quiz = { mode: 'all', era: '전체', index: 0, offset: 0, deck: null, pool: [], earned: new Set() };
   const quizBase = () => (quiz.mode === 'review' ? pendingReview() : examOriginal);
   function examPaperMarkup(item) {
     const label = '제' + item.round + '회 ' + item.number + '번 문제 원문';
@@ -280,12 +360,13 @@
   function openQuizSet() {
     quiz.deck = quiz.mode === 'review' ? quiz.pool : quiz.pool.slice(quiz.offset, quiz.offset + GOAL);
     quiz.index = 0;
+    quiz.earned.clear();
   }
   function buildDeck() {
     // 틀린 문제 목록은 푸는 동안 순서가 바뀌지 않도록 들어올 때 한 번 정한다.
     quiz.pool = quizBase().filter((item) => quiz.era === '전체' || item.era === quiz.era);
     if (quiz.mode === 'all') {
-      const solved = new Set(Object.keys(record.days).flatMap(solvedOn));
+      const solved = solvedIds();
       quiz.pool.sort((a, b) => Number(solved.has(a.id)) - Number(solved.has(b.id)));
     }
     quiz.offset = 0;
@@ -317,6 +398,7 @@
           !reviewing || missed ? '<button type="button" class="btn btn-primary" data-quiz-restart>' +
             (reviewing ? '남은 문제 다시 풀기' : '다시 풀기') + '</button>' : '') +
         '<a class="btn btn-ghost" href="' + (reviewing ? '#me/missed' : '#me') + '">내 기록 보기</a>');
+      if (!reviewing) body += quizWallpaperSummary(deck);
     } else {
       const item = deck[index];
       const links = (item.topicId ? '<a class="link-btn" href="#topic/' + item.topicId + '/1">개념 다시 보기</a>' : '') +
@@ -347,7 +429,7 @@
   }
 
   // ───────── 내 기록 ─────────
-  const ME_TABS = ['saved', 'missed'];
+  const ME_TABS = ['saved', 'missed', 'backgrounds'];
   let meTab = 'saved';
 
   function meView() {
@@ -370,14 +452,15 @@
         : emptyMarkup('check', '틀린 문제가 없어요', '문제를 풀다 틀리면 여기에 모여요.', '<a class="btn btn-primary" href="#quiz">문제 풀러 가기</a>'),
     };
     const counts = { saved: state.saved.length, missed: missed.length };
-    const labels = { saved: '저장', missed: '틀린 문제' };
+    const labels = { saved: '저장', missed: '틀린 문제', backgrounds: '홈 배경' };
     return '<header class="page-head"><h1>내 기록</h1></header>' +
       '<dl class="stats">' + [[streakDays() + '일', '연속 학습'], [solvedTotal(), '푼 문제'], [topics.filter(topicDone).length + '/' + topics.length, '완료한 주제']]
         .map(([value, label]) => '<div class="stat"><dt class="sr-only">' + label + '</dt><dd><strong class="num">' + value + '</strong><span aria-hidden="true">' + label + '</span></dd></div>').join('') + '</dl>' +
       goalMarkup() +
-      '<div class="segmented me-tabs" role="group" aria-label="모아 둔 카드">' + ME_TABS.map((tab) =>
-        '<button type="button" data-me-tab="' + tab + '" aria-pressed="' + (tab === meTab) + '">' + labels[tab] + '<span class="num">' + counts[tab] + '</span></button>').join('') + '</div>' +
-      lists[meTab] +
+      '<div class="segmented me-tabs" role="group" aria-label="내 기록 분류">' + ME_TABS.map((tab) =>
+        '<button type="button" data-me-tab="' + tab + '" aria-pressed="' + (tab === meTab) + '">' + labels[tab] +
+        (tab in counts ? '<span class="num">' + counts[tab] + '</span>' : '') + '</button>').join('') + '</div>' +
+      (meTab === 'backgrounds' ? wallpapersView() : lists[meTab]) +
       '<div class="section-head"><h2 id="theme-label">화면 모드</h2></div><div class="segmented theme-choice" role="group" aria-labelledby="theme-label">' +
       [['system', '기기 설정'], ['light', '라이트'], ['dark', '다크']].map(([choice, label]) =>
         '<button type="button" data-theme-choice="' + choice + '" aria-pressed="' + (choice === themeChoice) + '">' + label + '</button>').join('') + '</div>';
@@ -411,7 +494,7 @@
     };
     home.classList.add('home-photo-first');
     readyTimer = setTimeout(reveal, 500);
-    photo.src = 'palace-clear.webp';
+    photo.src = activeWallpaper.path;
     photo.decode().then(() => {
       if (home.classList.contains('home-photo-first')) revealTimer = setTimeout(reveal, 230);
     }, reveal);
@@ -473,13 +556,36 @@
       renderTab('quiz');
       focusIn('.option');
     } else if (target.dataset.option !== undefined && currentTab === 'quiz') {
-      if (!answer(quiz.deck[quiz.index], Number(target.dataset.option))) return;
+      const item = quiz.deck[quiz.index];
+      const rewards = quiz.mode === 'all' ? wallpapersByEra.get(item.era) : undefined;
+      const before = rewards ? wallpaperProgress() : null;
+      if (!answer(item, Number(target.dataset.option))) return;
+      if (rewards) {
+        const after = wallpaperProgress();
+        for (const wallpaper of rewards) {
+          if (!isUnlocked(wallpaper, before) && isUnlocked(wallpaper, after)) quiz.earned.add(wallpaper);
+        }
+      }
       renderTab('quiz');
       focusIn('.feedback');
     } else if (target.dataset.themeChoice) {
       setTheme(target.dataset.themeChoice);
       renderTab(currentTab);
       focusIn('[data-theme-choice][aria-pressed="true"]');
+    } else if (target.dataset.wallpaper) {
+      const wallpaper = wallpaperById.get(target.dataset.wallpaper);
+      if (!wallpaper || !isUnlocked(wallpaper, wallpaperProgress()) || wallpaper === activeWallpaper) return;
+      activeWallpaper = wallpaper;
+      try { localStorage.setItem(wallpaperKey, wallpaper.id); } catch { /* 이번 방문에만 적용한다. */ }
+      applyWallpaper();
+      const previous = view.querySelector('[data-wallpaper][aria-pressed="true"]');
+      if (previous) {
+        previous.setAttribute('aria-pressed', 'false');
+        previous.querySelector('.wallpaper-text span').textContent = '홈에 적용';
+      }
+      target.setAttribute('aria-pressed', 'true');
+      target.querySelector('.wallpaper-text span').textContent = '사용 중';
+      announce(wallpaper.title + ' 배경을 홈에 적용했어요.');
     } else if (target.dataset.meTab) {
       meTab = target.dataset.meTab;
       history.replaceState(null, '', '#me/' + meTab);
@@ -761,5 +867,6 @@
     if (document.visibilityState === 'visible' && !reels.open && (currentTab === 'home' || currentTab === 'me')) renderTab(currentTab);
   });
   applyTheme();
+  applyWallpaper();
   route();
 })();
