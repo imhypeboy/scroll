@@ -49,7 +49,7 @@
     id: quizId(topic), era: topic.era, theme: '개념 확인', topic: topic.title, prompt: topic.quiz[0], clue: topic.summary,
     options: topic.quiz[1], correct: topic.quiz[2], explanation: topic.quiz[3], topicId: topic.id,
   }));
-  const allQuestions = [...questions, ...conceptQuestions];
+  const allQuestions = [...examPractice, ...questions, ...conceptQuestions];
   const questionById = new Map(allQuestions.map((item) => [item.id, item]));
 
   // ───────── 저장 (기존 키와 형식을 그대로 쓴다) ─────────
@@ -265,12 +265,21 @@
   }
 
   // ───────── 퀴즈 ─────────
-  const quiz = { mode: 'all', era: '전체', index: 0, deck: null };
-  const quizBase = () => (quiz.mode === 'review' ? pendingReview() : allQuestions);
+  const quiz = { mode: 'all', era: '전체', index: 0, offset: 0, deck: null, pool: [] };
+  const quizBase = () => (quiz.mode === 'review' ? pendingReview() : examPractice);
+  function openQuizSet() {
+    quiz.deck = quiz.mode === 'review' ? quiz.pool : quiz.pool.slice(quiz.offset, quiz.offset + GOAL);
+    quiz.index = 0;
+  }
   function buildDeck() {
     // 틀린 문제 목록은 푸는 동안 순서가 바뀌지 않도록 들어올 때 한 번 정한다.
-    quiz.deck = quizBase().filter((item) => quiz.era === '전체' || item.era === quiz.era);
-    quiz.index = 0;
+    quiz.pool = quizBase().filter((item) => quiz.era === '전체' || item.era === quiz.era);
+    if (quiz.mode === 'all') {
+      const solved = new Set(Object.keys(record.days).flatMap(solvedOn));
+      quiz.pool.sort((a, b) => Number(solved.has(a.id)) - Number(solved.has(b.id)));
+    }
+    quiz.offset = 0;
+    openQuizSet();
     // 복습은 답을 가린 채로 다시 푼다.
     if (quiz.mode === 'review') quiz.deck.forEach((item) => answers.delete(item.id));
   }
@@ -279,30 +288,40 @@
     if (!quiz.deck) buildDeck();
     const { deck, index } = quiz;
     const missed = pendingReview().length;
-    const eras = [...new Set(quizBase().map((item) => item.era))].sort(byEraOrder);
+    const eraItems = quiz.mode === 'review' ? quiz.pool.concat(pendingReview()) : examPractice;
+    const eras = [...new Set([quiz.era, ...eraItems.map((item) => item.era)])].filter((era) => era !== '전체').sort(byEraOrder);
     let body;
     if (!deck.length) {
       body = quiz.mode === 'review' && quiz.era === '전체'
-        ? emptyMarkup('check', '복습할 문제가 없어요', '새로 틀린 문제는 여기에 모여요.', '<button type="button" class="btn btn-primary" data-quiz-mode="all">문제 풀러 가기</button>')
+        ? emptyMarkup('check', '복습할 문제가 없어요', '새로 틀린 문제는 여기에 모여요.', '<button type="button" class="btn btn-primary" data-quiz-mode="all">심화 문제 풀기</button>')
         : emptyMarkup('compass', '이 시대의 문제가 없어요', '다른 시대를 고르거나 전체를 봐 주세요.', '<button type="button" class="btn btn-ghost" data-era-filter="전체">전체 보기</button>');
     } else if (index >= deck.length) {
       const reviewing = quiz.mode === 'review';
       const resolved = deck.filter((item) => record.reviewed[item.id]).length;
-      const retry = reviewing ? '남은 문제 다시 풀기' : '처음부터 다시 풀기';
-      body = emptyMarkup('check', reviewing ? '이번 복습을 마쳤어요' : '마지막 문제까지 왔어요',
-        reviewing ? '이번에 ' + resolved + '문제를 복습 완료했어요.' : '오늘 ' + todayCount() + '문제를 풀었어요.',
-        (!reviewing || missed ? '<button type="button" class="btn btn-primary" data-quiz-restart>' + retry + '</button>' : '') +
+      const answered = deck.filter((item) => answers.has(item.id)).length;
+      const correct = deck.filter((item) => answers.get(item.id) === item.correct).length;
+      const hasNext = !reviewing && quiz.offset + GOAL < quiz.pool.length;
+      body = emptyMarkup('check', reviewing ? '이번 복습을 마쳤어요' : '이번 세트 완료',
+        reviewing ? '이번에 ' + resolved + '문제를 복습 완료했어요.' : '정답 ' + correct + '개 · 오답 ' + (answered - correct) + '개 · 건너뜀 ' + (deck.length - answered) + '개',
+        (hasNext ? '<button type="button" class="btn btn-primary" data-quiz-next-set>다음 세트 풀기</button>' :
+          !reviewing || missed ? '<button type="button" class="btn btn-primary" data-quiz-restart>' +
+            (reviewing ? '남은 문제 다시 풀기' : '다시 풀기') + '</button>' : '') +
         '<a class="btn btn-ghost" href="' + (reviewing ? '#me/missed' : '#me') + '">내 기록 보기</a>');
     } else {
       const item = deck[index];
       const links = (item.topicId ? '<a class="link-btn" href="#topic/' + item.topicId + '/1">개념 다시 보기</a>' : '') +
         '<button type="button" class="link-btn" data-quiz-retry>다시 풀기</button>';
-      body = '<div class="bar is-thin" aria-hidden="true"><span style="width:' + ((index + 1) / deck.length * 100) + '%"></span></div>' +
+      const source = item.round ? '<a class="q-source" href="' + esc(examSourceLinks[item.round]) +
+        '" target="_blank" rel="noopener noreferrer">제' + item.round + '회 ' + item.number + '번 원문 자료' + icon('right', 'icon-sm') + '</a>' : '';
+      const stimulus = item.round ? (item.clue ? '<div class="q-stimulus">' + esc(item.clue) + '</div>' : '') :
+        '<p class="q-clue"><b>단서</b>' + esc(item.clue) + '</p>';
+      body = '<div class="bar is-thin" role="progressbar" aria-label="현재 문제 위치" aria-valuemin="1" aria-valuemax="' +
+        deck.length + '" aria-valuenow="' + (index + 1) + '"><span style="width:' + ((index + 1) / deck.length * 100) + '%"></span></div>' +
         '<article class="question" data-era="' + eraKey(item.era) + '" data-question="' + item.id + '">' +
-        '<p class="q-meta"><span class="era-dot" aria-hidden="true"></span>' + esc(item.era) + ' · ' + esc(item.topic) +
+        '<p class="q-meta"><span class="era-dot" aria-hidden="true"></span>' + esc(item.era) + (item.round ? '' : ' · ' + esc(item.topic)) +
           (missCount(item.id) ? '<span class="q-miss num">' + missCount(item.id) + '회 틀림</span>' : '') + '</p>' +
         '<h2 class="q-prompt" tabindex="-1">' + esc(item.prompt) + '</h2>' +
-        '<p class="q-clue"><b>단서</b>' + esc(item.clue) + '</p>' + optionsMarkup(item) + feedbackMarkup(item, links) +
+        stimulus + optionsMarkup(item) + feedbackMarkup(item, links) + source +
         (quiz.mode === 'review' && record.reviewed[item.id] ? '<p class="review-done">' + icon('check', 'icon-sm') + '복습 완료</p>' : '') + '</article>' +
         '<div class="quiz-actions"><button type="button" class="btn btn-ghost btn-icon" data-quiz-move="-1" aria-label="이전 문제"' + (index === 0 ? ' disabled' : '') + '>' + icon('left') + '</button>' +
         // 답을 고르기 전의 '다음'은 건너뛰기라서 조용한 버튼으로 두고, 답한 뒤에 채운 버튼으로 바꾼다.
@@ -311,9 +330,9 @@
     }
     return '<header class="page-head"><h1>퀴즈</h1>' + (deck.length && index < deck.length ? '<span class="num">' + (index + 1) + ' / ' + deck.length + '</span>' : '') + '</header>' +
       '<div class="segmented" role="group" aria-label="문제 범위">' +
-        '<button type="button" data-quiz-mode="all" aria-pressed="' + (quiz.mode === 'all') + '">전체 문제</button>' +
+        '<button type="button" data-quiz-mode="all" aria-pressed="' + (quiz.mode === 'all') + '">심화 문제</button>' +
         '<button type="button" data-quiz-mode="review" aria-pressed="' + (quiz.mode === 'review') + '">틀린 문제<span class="num">' + missed + '</span></button></div>' +
-      (eras.length > 1 ? chipsMarkup(eras, quiz.era, '시대 선택') : '') + body;
+      (eras.length ? chipsMarkup(eras, quiz.era, '시대 선택') : '') + body;
   }
 
   // ───────── 내 기록 ─────────
@@ -428,9 +447,14 @@
       renderTab('quiz', { scroll: 'top' });
       focusIn('.q-prompt');
     } else if (target.hasAttribute('data-quiz-restart')) {
-      quiz.deck.forEach((item) => answers.delete(item.id));
+      quiz.pool.forEach((item) => answers.delete(item.id));
       if (quiz.mode === 'review') quiz.era = '전체';
       buildDeck();
+      renderTab('quiz', { scroll: 'top' });
+      focusIn('.q-prompt');
+    } else if (target.hasAttribute('data-quiz-next-set')) {
+      quiz.offset += GOAL;
+      openQuizSet();
       renderTab('quiz', { scroll: 'top' });
       focusIn('.q-prompt');
     } else if (target.hasAttribute('data-quiz-retry')) {
