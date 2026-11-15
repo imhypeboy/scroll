@@ -496,10 +496,6 @@ body.viewer-open { overflow: hidden; }
   .shell { border-inline: 1px solid var(--line); }
 }
 
-.home-page .home-glass {
-  background: var(--surface-glass, #ffffff40);
-}
-
 .home-page .shell { position: relative; isolation: isolate; }
 .home-page .home-content { min-height: 100dvh; }
 .home-page .tabbar { background: #221f21; }
@@ -523,41 +519,56 @@ body.viewer-open { overflow: hidden; }
   --surface-2: #ffffff32;
   --line: #ffffff30;
 }
-.home-page .home-glass {
-  --ink: #1a1820;
-  --ink-2: #29212a;
-  --ink-3: #372b33;
-  --accent: #8c3624;
-  --on-accent: #fff8ef;
-  --surface-2: #ffffff6b;
-  color: var(--ink);
-}
 .home-page .appbar { position: static; background: transparent; }
 .home-page .wordmark { text-shadow: 0 1px 8px #0009; }
 .home-page .resume {
-  --surface-glass: #fff9ef91;
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
-  --on-fill: var(--ink);
-  --on-fill-2: var(--ink-2);
-  padding: var(--s5);
+  --on-fill: #fffaf6;
+  --on-fill-2: #fff4eb;
+  inline-size: min(calc(100% - 2 * var(--gutter)), max(180px, calc(50% - var(--gutter))));
+  padding: var(--s4);
+  border: 1px solid #fff5;
+  background: linear-gradient(108deg, #20191e94, #20191e30 82%, #fff1);
+  -webkit-backdrop-filter: blur(1px);
+  backdrop-filter: blur(1px);
 }
-.home-page .resume-title { word-break: keep-all; overflow-wrap: anywhere; text-shadow: none; }
-.home-page .resume-cta { background: #7e3526; color: #fff9f4; text-shadow: none; }
-.home-review { display: flex; justify-content: flex-end; padding-inline: var(--gutter); }
-.home-review a {
-  display: inline-flex; align-items: center; gap: var(--s1); min-height: 44px; margin-top: var(--s2);
-  padding: 0 var(--s3); border-radius: var(--radius-full); background: #2d2b2ed9; color: #fff9f4;
-  font-size: var(--text-sm); font-weight: var(--w-medium);
+.home-page .resume-title {
+  font-size: clamp(1.3125rem, 5.8vw, 1.5rem);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-shadow: none;
 }
+.home-page .resume-cta {
+  gap: var(--s1);
+  margin-top: var(--s3);
+  background: #7e3526;
+  color: #fff9f4;
+}
+.home-page .resume-cta .icon { flex: none; }
+.home-review {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s1);
+  min-height: 44px;
+  padding-inline: var(--s2);
+  border-radius: var(--radius-full);
+  background: #242224b8;
+  color: #fff9f4;
+  font-size: var(--text-label);
+  white-space: nowrap;
+}
+.home-review .num { color: #f0c4a8; }
+.home-review .icon { flex: none; }
 .home-page .home-extra {
-  --surface-glass: var(--home-charcoal);
   --ink: #fffaf6;
-  --ink-2: #f0e8e5;
-  --ink-3: #f0e8e5;
+  --ink-2: #fff4ed;
+  --ink-3: #fff4ed;
   margin: var(--s4) var(--gutter) 0;
   padding: var(--s2) var(--s4) var(--s1);
   border-radius: var(--radius-lg);
+  background: #24222475;
+  color: var(--ink);
+  text-shadow: 0 1px 3px #161215db;
 }
 .home-page .home-extra .section-head { align-items: center; padding: 0; }
 .home-extra .section-head a { display: inline-flex; align-items: center; gap: var(--s1); min-height: 44px; }
@@ -596,6 +607,15 @@ body.viewer-open { overflow: hidden; }
   .home-photo-first .tabbar { visibility: hidden; }
   .home-reveal #view { animation: reveal-home 300ms ease-out; }
   .home-reveal .tabbar { animation: fade 300ms ease-out; }
+  .home-reveal .home-review,
+  .home-page:not(.home-photo-first) .view-enter .home-review {
+    animation: home-review-in 240ms ease-out 100ms both;
+  }
+}
+
+@keyframes home-review-in {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes reveal-home {
@@ -605,8 +625,8 @@ body.viewer-open { overflow: hidden; }
 
 @media (prefers-reduced-transparency: reduce) {
   .tabbar { background: #221f21; }
-  .home-page .resume { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .home-page .home-glass { background: #fff4e8; }
+  .home-page .resume { background: #302a2d; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .home-page .home-review { background: #302a2d; }
   .home-page .home-extra { background: #3b3a3d; }
   .home-page .ring-core { background: #3b3a3d; }
 }
