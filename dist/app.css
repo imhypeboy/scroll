@@ -305,6 +305,14 @@ a.row:active { opacity: .6; }
 .q-stimulus { margin-top: var(--s4); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink-2); font-size: var(--text-body); line-height: var(--lh-body); white-space: pre-line; overflow-wrap: anywhere; }
 .q-source { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-top: var(--s2); color: var(--ink-2); font-size: var(--text-caption); }
 .q-source:hover { text-decoration: underline; }
+.exam-paper { margin: var(--s3) 0 0; }
+.exam-viewer { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; cursor: zoom-in; }
+.exam-viewer img { display: block; width: 100%; height: auto; }
+.exam-paper figcaption { text-align: right; color: var(--ink-2); font-size: var(--text-caption); }
+.exam-paper figcaption a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 2px; }
+.exam-choices { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.exam-choices .option { justify-content: center; padding-inline: 0; }
+.exam-choices .option-mark { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .options { display: grid; gap: var(--s2); margin-top: var(--s5); }
 .option { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 54px; padding: var(--s2) 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); text-align: left; font-size: var(--text-body); font-weight: var(--w-medium); line-height: var(--lh-ui); transition: background-color var(--dur-press) var(--ease), border-color var(--dur-press) var(--ease); }
