@@ -32,7 +32,7 @@
   const ERAS = {
     '선사·여러 나라': ['prehistory', '선사'], '고대': ['ancient', '고대'], '남북국': ['northsouth', '남북'],
     '고려': ['goryeo', '고려'], '조선': ['joseon', '조선'], '개화기': ['opening', '개화'],
-    '일제강점기': ['colonial', '일제'], '대한민국': ['modern', '현대'], '근현대': ['recent', '근현'],
+    '일제강점기': ['colonial', '일제'], '대한민국': ['modern', '현대'], '근현대': ['recent', '근현'], '시대 종합': ['etc', '종합'],
   };
   const ERA_ORDER = Object.keys(ERAS);
   const eraKey = (era) => ERAS[era]?.[0] ?? 'etc';
@@ -49,7 +49,7 @@
     id: quizId(topic), era: topic.era, theme: '개념 확인', topic: topic.title, prompt: topic.quiz[0], clue: topic.summary,
     options: topic.quiz[1], correct: topic.quiz[2], explanation: topic.quiz[3], topicId: topic.id,
   }));
-  const allQuestions = [...examPractice, ...questions, ...conceptQuestions];
+  const allQuestions = [...examOriginal, ...examPractice, ...questions, ...conceptQuestions];
   const questionById = new Map(allQuestions.map((item) => [item.id, item]));
 
   // ───────── 저장 (기존 키와 형식을 그대로 쓴다) ─────────
@@ -177,12 +177,13 @@
   function optionsMarkup(item) {
     const choice = answers.get(item.id);
     const answered = choice !== undefined;
-    return '<div class="options" role="group" aria-label="보기">' + item.options.map((option, index) => {
+    return '<div class="options' + (item.original ? ' exam-choices' : '') + '" role="group" aria-label="보기">' + item.options.map((option, index) => {
       const right = answered && index === item.correct;
       const wrong = answered && index === choice && !right;
       const mark = right ? '<span class="option-mark">' + icon('check') + '정답</span>' : wrong ? '<span class="option-mark">' + icon('x') + '내 답</span>' : '';
       return '<button type="button" class="option' + (right ? ' is-right' : wrong ? ' is-wrong' : '') + '" data-option="' + index + '"' + (answered ? ' disabled' : '') + '>' +
-        '<span class="option-num num" aria-hidden="true">' + (index + 1) + '</span><span class="option-text">' + esc(option) + '</span>' + mark + '</button>';
+        '<span class="option-num num" aria-hidden="true">' + (index + 1) + '</span>' +
+        '<span class="' + (item.original ? 'sr-only' : 'option-text') + '">' + esc(option) + '</span>' + mark + '</button>';
     }).join('') + '</div>';
   }
 
@@ -191,7 +192,8 @@
     if (choice === undefined) return '';
     const ok = choice === item.correct;
     return '<div class="feedback ' + (ok ? 'is-ok' : 'is-bad') + '" tabindex="-1"><h3>' + icon(ok ? 'check' : 'x') +
-      (ok ? '정답이에요' : '정답은 ' + (item.correct + 1) + '번 ' + esc(item.options[item.correct])) + '</h3><p>' + esc(item.explanation) + '</p>' +
+      (ok ? '정답이에요' : '정답은 ' + (item.original ? esc(item.options[item.correct]) :
+        (item.correct + 1) + '번 ' + esc(item.options[item.correct]))) + '</h3><p>' + esc(item.explanation) + '</p>' +
       '<div class="feedback-links">' + links + '</div></div>';
   }
 
@@ -266,7 +268,15 @@
 
   // ───────── 퀴즈 ─────────
   const quiz = { mode: 'all', era: '전체', index: 0, offset: 0, deck: null, pool: [] };
-  const quizBase = () => (quiz.mode === 'review' ? pendingReview() : examPractice);
+  const quizBase = () => (quiz.mode === 'review' ? pendingReview() : examOriginal);
+  function examPaperMarkup(item) {
+    const label = '제' + item.round + '회 ' + item.number + '번 문제 원문';
+    return '<figure class="exam-paper">' +
+      '<a class="exam-viewer" href="' + item.image + '" target="_blank" rel="noopener noreferrer" aria-label="' + label + ' 확대">' +
+      '<img src="' + item.image + '" width="' + item.width + '" height="' + item.height + '" alt="' + label + '" decoding="async"></a>' +
+      '<figcaption><a href="' + item.image + '" target="_blank" rel="noopener noreferrer">문제 이미지 확대</a></figcaption>' +
+      '</figure>';
+  }
   function openQuizSet() {
     quiz.deck = quiz.mode === 'review' ? quiz.pool : quiz.pool.slice(quiz.offset, quiz.offset + GOAL);
     quiz.index = 0;
@@ -288,7 +298,7 @@
     if (!quiz.deck) buildDeck();
     const { deck, index } = quiz;
     const missed = pendingReview().length;
-    const eraItems = quiz.mode === 'review' ? quiz.pool.concat(pendingReview()) : examPractice;
+    const eraItems = quiz.mode === 'review' ? quiz.pool.concat(pendingReview()) : examOriginal;
     const eras = [...new Set([quiz.era, ...eraItems.map((item) => item.era)])].filter((era) => era !== '전체').sort(byEraOrder);
     let body;
     if (!deck.length) {
@@ -312,13 +322,14 @@
       const links = (item.topicId ? '<a class="link-btn" href="#topic/' + item.topicId + '/1">개념 다시 보기</a>' : '') +
         '<button type="button" class="link-btn" data-quiz-retry>다시 풀기</button>';
       const source = item.round ? '<a class="q-source" href="' + esc(examSourceLinks[item.round]) +
-        '" target="_blank" rel="noopener noreferrer">제' + item.round + '회 ' + item.number + '번 원문 자료' + icon('right', 'icon-sm') + '</a>' : '';
-      const stimulus = item.round ? (item.clue ? '<div class="q-stimulus">' + esc(item.clue) + '</div>' : '') :
+        '" target="_blank" rel="noopener noreferrer">국사편찬위원회 · 제' + item.round + '회 공식 자료' + icon('right', 'icon-sm') + '</a>' : '';
+      const stimulus = item.original ? examPaperMarkup(item) : item.round ? (item.clue ? '<div class="q-stimulus">' + esc(item.clue) + '</div>' : '') :
         '<p class="q-clue"><b>단서</b>' + esc(item.clue) + '</p>';
       body = '<div class="bar is-thin" role="progressbar" aria-label="현재 문제 위치" aria-valuemin="1" aria-valuemax="' +
         deck.length + '" aria-valuenow="' + (index + 1) + '"><span style="width:' + ((index + 1) / deck.length * 100) + '%"></span></div>' +
         '<article class="question" data-era="' + eraKey(item.era) + '" data-question="' + item.id + '">' +
-        '<p class="q-meta"><span class="era-dot" aria-hidden="true"></span>' + esc(item.era) + (item.round ? '' : ' · ' + esc(item.topic)) +
+        '<p class="q-meta"><span class="era-dot" aria-hidden="true"></span>' + esc(item.era) +
+          (item.original ? ' · ' + item.points + '점' : item.round ? '' : ' · ' + esc(item.topic)) +
           (missCount(item.id) ? '<span class="q-miss num">' + missCount(item.id) + '회 틀림</span>' : '') + '</p>' +
         '<h2 class="q-prompt" tabindex="-1">' + esc(item.prompt) + '</h2>' +
         stimulus + optionsMarkup(item) + feedbackMarkup(item, links) + source +
@@ -330,7 +341,7 @@
     }
     return '<header class="page-head"><h1>퀴즈</h1>' + (deck.length && index < deck.length ? '<span class="num">' + (index + 1) + ' / ' + deck.length + '</span>' : '') + '</header>' +
       '<div class="segmented" role="group" aria-label="문제 범위">' +
-        '<button type="button" data-quiz-mode="all" aria-pressed="' + (quiz.mode === 'all') + '">심화 문제</button>' +
+        '<button type="button" data-quiz-mode="all" aria-pressed="' + (quiz.mode === 'all') + '">심화 기출<span class="num">' + examOriginal.length + '</span></button>' +
         '<button type="button" data-quiz-mode="review" aria-pressed="' + (quiz.mode === 'review') + '">틀린 문제<span class="num">' + missed + '</span></button></div>' +
       (eras.length ? chipsMarkup(eras, quiz.era, '시대 선택') : '') + body;
   }
