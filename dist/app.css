@@ -520,7 +520,8 @@ body.viewer-open { overflow: hidden; }
   --line: #ffffff30;
 }
 .home-page .appbar { position: static; background: transparent; }
-.home-page .wordmark { text-shadow: 0 1px 8px #0009; }
+.home-page .wordmark { color: var(--ink); text-shadow: 0 1px 8px #0009; }
+.home-page .wordmark .icon { color: #f0c4a8; }
 .home-page .resume {
   --on-fill: #fffaf6;
   --on-fill-2: #fff4eb;
