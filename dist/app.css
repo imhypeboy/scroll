@@ -314,8 +314,9 @@ a.row:active { opacity: .6; }
 .exam-paper figcaption { text-align: right; color: var(--ink-2); font-size: var(--text-caption); }
 .exam-paper figcaption a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 2px; }
 .exam-choices { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.exam-choices .option { justify-content: center; padding-inline: 0; }
-.exam-choices .option-mark { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.exam-choices .option { position: relative; justify-content: center; padding-inline: 0; }
+.exam-choices .option-mark { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; }
+.exam-choices .option-mark .icon { width: 14px; height: 14px; }
 
 .options { display: grid; gap: var(--s2); margin-top: var(--s5); }
 .option { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 54px; padding: var(--s2) 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); text-align: left; font-size: var(--text-body); font-weight: var(--w-medium); line-height: var(--lh-ui); transition: background-color var(--dur-press) var(--ease), border-color var(--dur-press) var(--ease); }
@@ -377,13 +378,14 @@ a.row:active { opacity: .6; }
 .wallpaper-tile.is-locked img { opacity: .48; }
 .wallpaper-text { display: grid; align-content: space-between; gap: var(--s1); padding: var(--s2); }
 .wallpaper-text strong { font-size: var(--text-sm); word-break: keep-all; overflow-wrap: anywhere; }
-.wallpaper-state { display: flex; align-items: center; gap: 0; color: var(--ink-2); font-size: var(--text-label); }
-.wallpaper-check { width: 0; opacity: 0; color: var(--accent); transition: opacity 120ms var(--ease); }
-.wallpaper-tile[aria-pressed="true"] .wallpaper-check { width: 16px; margin-inline-end: var(--s1); opacity: 1; }
+.wallpaper-state { display: flex; align-items: center; gap: var(--s1); color: var(--ink-2); font-size: var(--text-label); }
+.wallpaper-check { width: 16px; opacity: 0; color: var(--accent); transition: opacity 120ms var(--ease); }
+.wallpaper-tile[aria-pressed="true"] .wallpaper-check { opacity: 1; }
 .quiz-reward {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2);
   margin: 0 var(--gutter) var(--s5); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius);
 }
+.quiz-reward.is-earned { scroll-margin-bottom: calc(var(--tabbar-h) + max(var(--tabbar-gap), var(--safe-b)) + var(--s3)); }
 .quiz-reward.is-earned.is-appearing { animation: motion-in var(--motion-reveal) var(--ease); }
 .quiz-reward p { margin-top: var(--s1); color: var(--ink-2); font-size: var(--text-sm); }
 @media (min-width: 440px) {
@@ -481,6 +483,8 @@ body.viewer-open { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .tab:active .icon, .ring:active .ring-disc, .resume:active, .tile:active,
+  .btn:not(:disabled):active, .wallpaper-tile[data-wallpaper]:active, .glass-btn:active { transform: none; }
 }
 @media (hover: hover) {
   .option:not(:disabled):hover { border-color: var(--ink-3); }
@@ -505,20 +509,16 @@ body.viewer-open { overflow: hidden; }
   .shell { border-inline: 1px solid var(--line); }
 }
 
-.home-page .shell { position: relative; isolation: isolate; }
+.home-page .shell { position: relative; isolation: isolate; border-inline-color: transparent; }
 .home-page .home-content { min-height: 100dvh; }
 .home-page .tabbar { background: #221f21; }
 .home-backdrop { display: none; }
 .home-page .home-backdrop {
-  display: grid;
-  place-items: center;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  display: block;
   position: fixed;
   z-index: -1;
   inset: 0;
-  width: min(100%, var(--column));
   height: 100dvh;
-  margin-inline: auto;
   overflow: hidden;
   pointer-events: none;
   background: linear-gradient(180deg, var(--home-tone-top, #42383b) 12%, var(--home-tone-bottom, #39383a) 88%);
@@ -530,16 +530,8 @@ body.viewer-open { overflow: hidden; }
   inset: 0;
   background: linear-gradient(180deg, #18111096 0%, #18111090 20%, transparent 37%, transparent 82%, #18111022 100%);
 }
-@media (max-width: 600px) and (orientation: portrait) {
-  .home-page .home-backdrop { padding-block: var(--safe-t) var(--safe-b); }
-  .home-backdrop img {
-    width: auto;
-    height: auto;
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-    mask-image: linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 32px), transparent);
-  }
+@media (orientation: landscape) {
+  .home-backdrop img { object-position: center 58%; }
 }
 
 .home-page #view {
