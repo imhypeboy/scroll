@@ -505,61 +505,40 @@ body.viewer-open { overflow: hidden; }
   .shell { border-inline: 1px solid var(--line); }
 }
 
-.home-page .shell {
-  position: relative;
-  isolation: isolate;
-  --home-photo: var(--home-wallpaper, url("palace-clear.webp"));
-}
+.home-page .shell { position: relative; isolation: isolate; }
 .home-page .home-content { min-height: 100dvh; }
 .home-page .tabbar { background: #221f21; }
-.home-page .shell::before {
-  content: "";
+.home-backdrop { display: none; }
+.home-page .home-backdrop {
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   position: fixed;
   z-index: -1;
   inset: 0;
   width: min(100%, var(--column));
+  height: 100dvh;
   margin-inline: auto;
+  overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(180deg, #18111096 0%, #18111090 20%, transparent 37%, transparent 82%, #18111022 100%),
-    var(--home-photo) center 52% / cover no-repeat;
+  background: linear-gradient(180deg, var(--home-tone-top, #42383b) 12%, var(--home-tone-bottom, #39383a) 88%);
 }
-
+.home-backdrop img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 52%; }
+.home-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #18111096 0%, #18111090 20%, transparent 37%, transparent 82%, #18111022 100%);
+}
 @media (max-width: 600px) and (orientation: portrait) {
-  .home-page .shell { background-color: #211a18; }
-  .home-page .shell::before,
-  .home-page .shell::after { height: 100dvh; }
-  .home-page .shell::before {
-    /* 홈 배경은 모두 세로 9:16에 가깝다. 사진 끝을 흐린 여백과 부드럽게 잇는다. */
-    --photo-space: calc(100dvh - var(--safe-t) - var(--safe-b));
-    --photo-width: min(100%, calc(var(--photo-space) * .563));
-    --photo-height: min(var(--photo-space), calc(min(100vw, var(--column)) / .563));
-    --photo-side: calc((100% - var(--photo-width)) / 2);
-    --photo-top: calc(var(--safe-t) + (var(--photo-space) - var(--photo-height)) / 2);
-    --photo-bottom: calc(var(--safe-b) + (var(--photo-space) - var(--photo-height)) / 2);
-    padding-block: var(--safe-t) var(--safe-b);
-    background-origin: border-box, content-box;
-    background-position: center;
-    background-size: auto, contain;
-    mask-image:
-      linear-gradient(90deg,
-        transparent var(--photo-side), #000 calc(var(--photo-side) + min(12px, var(--photo-side))),
-        #000 calc(100% - var(--photo-side) - min(12px, var(--photo-side))), transparent calc(100% - var(--photo-side))),
-      linear-gradient(180deg,
-        transparent var(--photo-top), #000 calc(var(--photo-top) + min(24px, var(--photo-top))),
-        #000 calc(100% - var(--photo-bottom) - min(24px, var(--photo-bottom))), transparent calc(100% - var(--photo-bottom)));
-    mask-composite: intersect;
-  }
-  .home-page .shell::after {
-    content: "";
-    position: fixed;
-    z-index: -2;
-    inset: 0;
-    width: min(100%, var(--column));
-    margin-inline: auto;
-    pointer-events: none;
-    background: linear-gradient(180deg, #18111096, transparent 40%, #18111022), var(--home-photo) center / cover no-repeat;
-    filter: blur(24px);
-    clip-path: inset(0);
+  .home-page .home-backdrop { padding-block: var(--safe-t) var(--safe-b); }
+  .home-backdrop img {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    mask-image: linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 32px), transparent);
   }
 }
 

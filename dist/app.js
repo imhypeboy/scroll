@@ -270,17 +270,17 @@
 
   // ───────── 홈 배경 보상 ─────────
   const wallpaperKey = 'history-cafe-wallpaper-v1';
-  const defaultWallpaper = { id: 'palace', title: '가을 궁궐', path: 'palace-clear.webp', thumb: 'palace-clear.webp' };
+  const defaultWallpaper = { id: 'palace', title: '가을 궁궐', path: 'palace-clear.webp', thumb: 'palace-clear.webp', top: '#42383b', bottom: '#39383a' };
   const examTotals = new Map();
   for (const item of examOriginal) examTotals.set(item.era, (examTotals.get(item.era) ?? 0) + 1);
 
   const wallpapersByEra = new Map();
   const wallpaperById = new Map([[defaultWallpaper.id, defaultWallpaper]]);
-  for (const [era, id, title, milestone] of homeWallpapers) {
+  for (const [era, id, title, milestone, top, bottom] of homeWallpapers) {
     const total = examTotals.get(era);
     if (!total) continue;
     const wallpaper = {
-      era, id, title, required: Math.min(milestone, total),
+      era, id, title, top, bottom, required: Math.min(milestone, total),
       path: 'wallpapers/' + id + '.webp',
       thumb: 'wallpapers/' + id + '-thumb.webp',
     };
@@ -304,9 +304,13 @@
   } catch { /* 기본 배경을 사용한다. */ }
 
   function applyWallpaper() {
-    const root = document.documentElement;
-    root.dataset.homeWallpaper = activeWallpaper.id;
-    root.style.setProperty('--home-wallpaper', 'url("' + activeWallpaper.path + '")');
+    const { id, path, top, bottom } = activeWallpaper;
+    document.documentElement.dataset.homeWallpaper = id;
+    const backdrop = $('home-backdrop');
+    backdrop.style.setProperty('--home-tone-top', top);
+    backdrop.style.setProperty('--home-tone-bottom', bottom);
+    const photo = $('home-photo');
+    if (document.body.classList.contains('home-page') && photo.getAttribute('src') !== path) photo.src = path;
   }
 
   function wallpapersView() {
@@ -489,6 +493,7 @@
     const reviewWasVisible = currentTab === 'home' && view.querySelector('.home-review');
     currentTab = tab;
     document.body.classList.toggle('home-page', tab === 'home');
+    if (tab === 'home') applyWallpaper();
     document.title = (tab === 'home' ? '' : TABS[tab][0] + ' · ') + '한국사 한컷';
     tabbar.querySelectorAll('[data-tab]').forEach((link) => {
       if (link.dataset.tab === tab) link.setAttribute('aria-current', 'page');
