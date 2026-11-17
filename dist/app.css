@@ -96,7 +96,7 @@
   --ease: cubic-bezier(.2, 0, 0, 1);
   --dur-press: 110ms;
   --dur: 190ms;
-  --motion-feedback: 140ms;
+  --motion-feedback: 180ms;
   --motion-reveal: 160ms;
 }
 
@@ -334,8 +334,8 @@ a.row:active { opacity: .6; }
 .option.is-right .option-num, .option.is-wrong .option-num { background: transparent; color: inherit; }
 
 .feedback { margin-top: var(--s4); padding: var(--s4); border-radius: var(--radius); background: var(--surface); scroll-margin-bottom: 160px; }
-.answer-revealed .option-mark .icon { animation: motion-in var(--motion-feedback) var(--ease); }
-.answer-revealed .feedback { animation: motion-in var(--motion-reveal) var(--ease); }
+.answer-revealed .option-mark .icon { animation: answer-mark-in var(--motion-feedback) var(--ease); }
+.answer-revealed .feedback { animation: feedback-in 220ms var(--ease); }
 .feedback h3 { display: flex; align-items: flex-start; gap: 6px; font-size: var(--text-body); font-weight: var(--w-heavy); letter-spacing: var(--track-title); line-height: var(--lh-ui); }
 .feedback h3 .icon { width: 20px; height: 20px; margin-top: 1px; stroke-width: 2.5; }
 .feedback.is-ok h3 { color: var(--ok); }
@@ -494,6 +494,9 @@ body.viewer-open { overflow: hidden; }
 /* ───────── 모션 ───────── */
 @keyframes fade { from { opacity: 0; } }
 @keyframes motion-in { from { opacity: .65; } }
+@keyframes answer-mark-in { from { opacity: .25; transform: scale(.75); } }
+@keyframes feedback-in { from { opacity: .45; transform: translateY(6px); } }
+@keyframes home-card-in { from { opacity: .45; translate: 0 8px; } }
 @keyframes quiz-progress { from { transform: scaleX(var(--previous-progress)); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -628,7 +631,7 @@ body.viewer-open { overflow: hidden; }
 .home-page .ring-label { color: var(--ink); text-shadow: 0 1px 4px #000; }
 .home-page .home-spacer { height: clamp(14px, calc(8dvh - 20px), 70px); }
 
-.home-page .resume.home-intro { animation: motion-in var(--dur) var(--ease); }
+.home-page .resume.home-intro { animation: home-card-in 240ms var(--ease); }
 .home-review.is-appearing { animation: fade var(--motion-reveal) var(--ease); }
 
 @media (prefers-reduced-transparency: reduce) {
