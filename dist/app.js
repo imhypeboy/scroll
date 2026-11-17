@@ -99,29 +99,8 @@
     try { localStorage.setItem(recordKey, JSON.stringify(record)); } catch { /* 이번 방문의 학습은 계속된다. */ }
   }
 
-  // ───────── 화면 모드 ─────────
-  // 기본은 다크이고, 사용자가 고른 화면 모드는 저장한다.
-  const themeKey = 'history-cafe-theme-v1';
-  const systemDark = matchMedia('(prefers-color-scheme: dark)');
   const themeMeta = document.querySelector('meta[name="theme-color"]');
-  let themeChoice = 'dark';
-  try {
-    const stored = localStorage.getItem(themeKey);
-    if (['light', 'dark', 'system'].includes(stored)) themeChoice = stored;
-  } catch { /* 기본 다크 모드를 사용한다. */ }
-  const isDark = () => themeChoice === 'dark' || (themeChoice === 'system' && systemDark.matches);
-  function applyTheme() {
-    document.documentElement.dataset.theme = isDark() ? 'dark' : 'light';
-    themeMeta.content = reels.open ? '#000000' : isDark() ? '#121110' : '#ffffff';
-  }
-  function setTheme(choice) {
-    themeChoice = choice;
-    try {
-      localStorage.setItem(themeKey, choice);
-    } catch { /* 이번 방문에만 적용된다. */ }
-    applyTheme();
-  }
-  systemDark.addEventListener('change', applyTheme);
+  const appThemeColor = themeMeta.content;
 
   // ───────── 진도 계산 ─────────
   const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
@@ -252,7 +231,7 @@
         '<strong class="resume-title">' + esc(hero.title) + '</strong>' +
         '<span class="resume-cta"><span>' + (heroStarted ? '개념 이어보기' : started ? '다음 주제 시작' : '개념 공부 시작') + '</span>' + icon('arrow', 'icon-sm') + '</span></a>' +
       (upcoming.length ? '<section class="home-extra home-glass"><div class="section-head"><h2>다음에 볼 주제</h2><a href="#explore">전체 ' + topics.length + '개' + icon('right', 'icon-sm') + '</a></div><ul class="rows">' + upcoming.map(topicRow).join('') + '</ul></section>' : '') +
-      '</div><footer class="home-copyright"><p>© 2026 한국사 한컷 · 만든이 강종호</p><p>사이트 디자인·코드의 무단 사용·복제·배포를 금지합니다.</p></footer>';
+      '</div>';
   }
 
   // ───────── 릴스 ─────────
@@ -470,9 +449,8 @@
         '<button type="button" data-me-tab="' + tab + '" aria-pressed="' + (tab === meTab) + '">' + labels[tab] +
         (tab in counts ? '<span class="num">' + counts[tab] + '</span>' : '') + '</button>').join('') + '</div>' +
       (meTab === 'backgrounds' ? wallpapersView() : lists[meTab]) +
-      '<div class="section-head"><h2 id="theme-label">화면 모드</h2></div><div class="segmented theme-choice" role="group" aria-labelledby="theme-label">' +
-      [['system', '기기 설정'], ['light', '라이트'], ['dark', '다크']].map(([choice, label]) =>
-        '<button type="button" data-theme-choice="' + choice + '" aria-pressed="' + (choice === themeChoice) + '">' + label + '</button>').join('') + '</div>';
+      '<footer class="service-info"><p>© 2026 한국사 한컷 · 강종호</p><details><summary>서비스 정보</summary>' +
+      '<p>사이트 디자인·코드의 무단 사용·복제·배포를 금지합니다.</p></details></footer>';
   }
 
   // ───────── 탭 화면 그리기 ─────────
@@ -578,10 +556,6 @@
       renderTab('quiz');
       view.querySelector('.question').classList.add('answer-revealed');
       focusIn('.feedback');
-    } else if (target.dataset.themeChoice) {
-      setTheme(target.dataset.themeChoice);
-      renderTab(currentTab);
-      focusIn('[data-theme-choice][aria-pressed="true"]');
     } else if (target.dataset.wallpaper) {
       const wallpaper = wallpaperById.get(target.dataset.wallpaper);
       if (!wallpaper || !isUnlocked(wallpaper, wallpaperProgress()) || wallpaper === activeWallpaper) return;
@@ -745,7 +719,7 @@
     }
     appendTopic();
     appendTopic();
-    applyTheme();
+    themeMeta.content = '#000000';
     moveReel(start, true);
     activate(start);
     feed.focus({ preventScroll: true });
@@ -760,7 +734,7 @@
     document.body.classList.remove('viewer-open');
     view.inert = false;
     tabbar.inert = false;
-    applyTheme();
+    themeMeta.content = appThemeColor;
   }
 
   // 닫으면 들어오기 전 화면으로 돌아간다. 링크로 바로 들어온 경우에는 탭 화면으로 바꾼다.
@@ -889,7 +863,6 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && !reels.open && (currentTab === 'home' || currentTab === 'me')) renderTab(currentTab);
   });
-  applyTheme();
   applyWallpaper();
   route();
 })();
