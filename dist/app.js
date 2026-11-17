@@ -170,7 +170,7 @@
   const chipsMarkup = (eras, selected, label) => '<div class="chips" role="group" aria-label="' + label + '">' +
     ['전체', ...eras].map((era) => '<button type="button" class="chip" data-era-filter="' + esc(era) + '" aria-pressed="' + (era === selected) + '">' + esc(era) + '</button>').join('') + '</div>';
 
-  const emptyMarkup = (iconName, title, text, action) => '<div class="empty">' + icon(iconName) + '<h2>' + title + '</h2><p>' + text + '</p>' + (action || '') + '</div>';
+  const emptyMarkup = (iconName, title, text, action) => '<div class="empty">' + icon(iconName) + '<h2 tabindex="-1">' + title + '</h2><p>' + text + '</p>' + (action || '') + '</div>';
 
   // ───────── 문제 (퀴즈 탭과 스토리 뷰어가 함께 쓴다) ─────────
   const answers = new Map(); // 이번 방문에서 고른 답. 다시 방문하면 가려진다.
@@ -178,10 +178,12 @@
   function optionsMarkup(item) {
     const choice = answers.get(item.id);
     const answered = choice !== undefined;
+    const markMarkup = (name, label) => '<span class="option-mark">' + icon(name) +
+      (item.original ? '<span class="sr-only">' + label + '</span>' : label) + '</span>';
     return '<div class="options' + (item.original ? ' exam-choices' : '') + '" role="group" aria-label="보기">' + item.options.map((option, index) => {
       const right = answered && index === item.correct;
       const wrong = answered && index === choice && !right;
-      const mark = right ? '<span class="option-mark">' + icon('check') + '정답</span>' : wrong ? '<span class="option-mark">' + icon('x') + '내 답</span>' : '';
+      const mark = right ? markMarkup('check', '정답') : wrong ? markMarkup('x', '내 답') : '';
       return '<button type="button" class="option' + (right ? ' is-right' : wrong ? ' is-wrong' : '') + '" data-option="' + index + '"' + (answered ? ' disabled' : '') + '>' +
         '<span class="option-num num" aria-hidden="true">' + (index + 1) + '</span>' +
         '<span class="' + (item.original ? 'sr-only' : 'option-text') + '">' + esc(option) + '</span>' + mark + '</button>';
@@ -337,7 +339,7 @@
   function quizWallpaperSummary(deck) {
     const progress = wallpaperProgress();
     if (quiz.earned.size) {
-      return '<aside class="quiz-reward is-earned"><div><strong>새 홈 배경을 열었어요</strong><p>' +
+      return '<aside class="quiz-reward is-earned" tabindex="-1" aria-labelledby="quiz-reward-title"><div><strong id="quiz-reward-title">새 홈 배경을 열었어요</strong><p>' +
         [...quiz.earned].map((wallpaper) => esc(wallpaper.title)).join(' · ') +
         '</p></div><a class="btn btn-ghost" href="#me/backgrounds">배경 보기</a></aside>';
     }
@@ -535,15 +537,18 @@
       renderTab('quiz', { scroll: 'top' });
       focusIn('[data-quiz-mode][aria-pressed="true"]');
     } else if (target.dataset.quizMove) {
-      const previousProgress = (quiz.index + 1) / quiz.deck.length;
+      const currentFill = view.querySelector('.quiz-progress > span');
+      const previousProgress = currentFill && !reducedMotion.matches
+        ? currentFill.getBoundingClientRect().width / currentFill.parentElement.getBoundingClientRect().width
+        : null;
       quiz.index = Math.max(0, Math.min(quiz.deck.length, quiz.index + Number(target.dataset.quizMove)));
       renderTab('quiz', { scroll: 'top' });
       const progress = view.querySelector('.quiz-progress > span');
-      if (progress) {
+      if (progress && Number.isFinite(previousProgress)) {
         progress.style.setProperty('--previous-progress', previousProgress);
         progress.classList.add('is-updating');
       }
-      focusIn('.q-prompt');
+      focusIn(view.querySelector('.quiz-reward.is-earned') ? '.quiz-reward.is-earned' : progress ? '.q-prompt' : '.empty h2');
     } else if (target.hasAttribute('data-quiz-restart')) {
       quiz.pool.forEach((item) => answers.delete(item.id));
       if (quiz.mode === 'review') quiz.era = '전체';
@@ -611,7 +616,7 @@
     const link = event.target.closest('[data-tab]');
     if (!link || link.getAttribute('aria-current') !== 'page' || location.hash !== link.getAttribute('href')) return;
     event.preventDefault();
-    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
   });
 
   // ───────── 릴스 뷰어 ─────────
@@ -621,6 +626,8 @@
   const feed = $('reels-feed');
   const reels = { open: false, cards: [], active: -1, nextTopic: 0, era: null, observer: null };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let bookmarkMotion;
+  reducedMotion.addEventListener('change', ({ matches }) => { if (matches) bookmarkMotion?.cancel(); });
   let routesHandled = 0;
 
   function reelContent(id) {
@@ -690,6 +697,7 @@
   function activate(index) {
     if (index === reels.active || !reels.cards[index]) return;
     const moved = reels.active >= 0;
+    bookmarkMotion?.cancel();
     reels.active = index;
     const id = reels.cards[index];
     const { topic, index: page } = cardOwner.get(id);
@@ -745,6 +753,7 @@
 
   function hideViewer() {
     reels.observer?.disconnect();
+    bookmarkMotion?.cancel();
     reels.open = false;
     viewer.hidden = true;
     feed.innerHTML = '';
@@ -768,10 +777,12 @@
     persist();
     const save = $('reels-save');
     save.setAttribute('aria-pressed', !selected);
-    if (!reducedMotion.matches) {
-      const mark = save.querySelector('.icon');
-      for (const animation of mark.getAnimations()) animation.cancel();
-      mark.animate([{ scale: .94 }, { scale: 1.06, offset: .55 }, { scale: 1 }], { duration: 150, easing: 'ease-out' });
+    const mark = save.querySelector('.icon');
+    if (!reducedMotion.matches && mark.animate) {
+      bookmarkMotion?.cancel();
+      bookmarkMotion = mark.animate([
+        { transform: 'scale(.94)' }, { transform: 'scale(1.06)', offset: .55 }, { transform: 'scale(1)' },
+      ], { duration: 150, easing: 'ease-out' });
     }
     announce(selected ? '저장을 해제했어요.' : '저장했어요.');
   });
