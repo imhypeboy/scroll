@@ -316,9 +316,10 @@
       const selected = activeWallpaper === wallpaper;
       const count = progress.get(wallpaper.era) ?? 0;
       const details = '<img src="' + wallpaper.thumb + '" alt="" loading="lazy" decoding="async">' +
-        '<span class="wallpaper-text"><strong>' + esc(wallpaper.title) + '</strong><span>' +
+        '<span class="wallpaper-text"><strong>' + esc(wallpaper.title) + '</strong><span class="wallpaper-state">' +
+        (unlocked ? icon('check', 'icon-sm wallpaper-check') : '') + '<span>' +
         (selected ? '사용 중' : unlocked ? '홈에 적용' :
-          '잠김 · ' + count + '/' + wallpaper.required + '문제') + '</span></span>';
+          '잠김 · ' + count + '/' + wallpaper.required + '문제') + '</span></span></span>';
       return '<li>' + (unlocked
         ? '<button class="wallpaper-tile" type="button" data-wallpaper="' + wallpaper.id +
           '" aria-pressed="' + selected + '">' + details + '</button>'
@@ -332,7 +333,7 @@
   function quizWallpaperSummary(deck) {
     const progress = wallpaperProgress();
     if (quiz.earned.size) {
-      return '<aside class="quiz-reward"><div><strong>새 홈 배경을 열었어요</strong><p>' +
+      return '<aside class="quiz-reward is-earned"><div><strong>새 홈 배경을 열었어요</strong><p>' +
         [...quiz.earned].map((wallpaper) => esc(wallpaper.title)).join(' · ') +
         '</p></div><a class="btn btn-ghost" href="#me/backgrounds">배경 보기</a></aside>';
     }
@@ -348,7 +349,7 @@
   }
 
   // ───────── 퀴즈 ─────────
-  const quiz = { mode: 'all', era: '전체', index: 0, offset: 0, deck: null, pool: [], earned: new Set() };
+  const quiz = { mode: 'all', era: '전체', index: 0, offset: 0, deck: null, pool: [], earned: new Set(), rewardShown: false };
   const quizBase = () => (quiz.mode === 'review' ? pendingReview() : examOriginal);
   function examPaperMarkup(item) {
     const label = '제' + item.round + '회 ' + item.number + '번 문제 원문';
@@ -362,6 +363,7 @@
     quiz.deck = quiz.mode === 'review' ? quiz.pool : quiz.pool.slice(quiz.offset, quiz.offset + GOAL);
     quiz.index = 0;
     quiz.earned.clear();
+    quiz.rewardShown = false;
   }
   function buildDeck() {
     // 틀린 문제 목록은 푸는 동안 순서가 바뀌지 않도록 들어올 때 한 번 정한다.
@@ -408,8 +410,8 @@
         '" target="_blank" rel="noopener noreferrer">국사편찬위원회 · 제' + item.round + '회 공식 자료' + icon('right', 'icon-sm') + '</a>' : '';
       const stimulus = item.original ? examPaperMarkup(item) : item.round ? (item.clue ? '<div class="q-stimulus">' + esc(item.clue) + '</div>' : '') :
         '<p class="q-clue"><b>단서</b>' + esc(item.clue) + '</p>';
-      body = '<div class="bar is-thin" role="progressbar" aria-label="현재 문제 위치" aria-valuemin="1" aria-valuemax="' +
-        deck.length + '" aria-valuenow="' + (index + 1) + '"><span style="width:' + ((index + 1) / deck.length * 100) + '%"></span></div>' +
+      body = '<div class="bar is-thin quiz-progress" role="progressbar" aria-label="현재 문제 위치" aria-valuemin="1" aria-valuemax="' +
+        deck.length + '" aria-valuenow="' + (index + 1) + '"><span style="--progress:' + ((index + 1) / deck.length) + '"></span></div>' +
         '<article class="question" data-era="' + eraKey(item.era) + '" data-question="' + item.id + '">' +
         '<p class="q-meta"><span class="era-dot" aria-hidden="true"></span>' + esc(item.era) +
           (item.original ? ' · ' + item.points + '점' : item.round ? '' : ' · ' + esc(item.topic)) +
@@ -480,39 +482,29 @@
     if (homeIntroShown) return;
     homeIntroShown = true;
     try { sessionStorage.setItem('history-cafe-home-intro', 'seen'); } catch { /* Keep the in-memory guard. */ }
-    if (reducedMotion.matches) return;
-
-    const home = document.body;
-    const photo = new Image();
-    let readyTimer;
-    let revealTimer;
-    const reveal = () => {
-      clearTimeout(readyTimer);
-      clearTimeout(revealTimer);
-      if (currentTab !== 'home') return;
-      home.classList.remove('home-photo-first');
-      home.classList.add('home-reveal');
-    };
-    home.classList.add('home-photo-first');
-    readyTimer = setTimeout(reveal, 500);
-    photo.src = activeWallpaper.path;
-    photo.decode().then(() => {
-      if (home.classList.contains('home-photo-first')) revealTimer = setTimeout(reveal, 230);
-    }, reveal);
+    if (!reducedMotion.matches) view.querySelector('.resume')?.classList.add('home-intro');
   }
 
-  function renderTab(tab, { scroll = 'keep', enter = false } = {}) {
+  function renderTab(tab, { scroll = 'keep' } = {}) {
+    const reviewWasVisible = currentTab === 'home' && view.querySelector('.home-review');
     currentTab = tab;
     document.body.classList.toggle('home-page', tab === 'home');
-    if (tab !== 'home') document.body.classList.remove('home-photo-first', 'home-reveal');
     document.title = (tab === 'home' ? '' : TABS[tab][0] + ' · ') + '한국사 한컷';
     tabbar.querySelectorAll('[data-tab]').forEach((link) => {
       if (link.dataset.tab === tab) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
     view.innerHTML = TABS[tab][1]();
-    if (tab === 'home' && ['', '#home'].includes(location.hash)) revealHome();
-    view.classList.toggle('view-enter', enter);
+    if (tab === 'home' && ['', '#home'].includes(location.hash)) {
+      revealHome();
+      if (!reviewWasVisible) view.querySelector('.home-review')?.classList.add('is-appearing');
+    } else if (tab === 'quiz' && !quiz.rewardShown) {
+      const reward = view.querySelector('.quiz-reward.is-earned');
+      if (reward) {
+        reward.classList.add('is-appearing');
+        quiz.rewardShown = true;
+      }
+    }
     if (scroll === 'top') window.scrollTo(0, 0);
     else if (scroll === 'restore') window.scrollTo(0, scrollTop[tab] ?? 0);
   }
@@ -538,8 +530,14 @@
       renderTab('quiz', { scroll: 'top' });
       focusIn('[data-quiz-mode][aria-pressed="true"]');
     } else if (target.dataset.quizMove) {
+      const previousProgress = (quiz.index + 1) / quiz.deck.length;
       quiz.index = Math.max(0, Math.min(quiz.deck.length, quiz.index + Number(target.dataset.quizMove)));
       renderTab('quiz', { scroll: 'top' });
+      const progress = view.querySelector('.quiz-progress > span');
+      if (progress) {
+        progress.style.setProperty('--previous-progress', previousProgress);
+        progress.classList.add('is-updating');
+      }
       focusIn('.q-prompt');
     } else if (target.hasAttribute('data-quiz-restart')) {
       quiz.pool.forEach((item) => answers.delete(item.id));
@@ -568,6 +566,7 @@
         }
       }
       renderTab('quiz');
+      view.querySelector('.question').classList.add('answer-revealed');
       focusIn('.feedback');
     } else if (target.dataset.themeChoice) {
       setTheme(target.dataset.themeChoice);
@@ -582,10 +581,10 @@
       const previous = view.querySelector('[data-wallpaper][aria-pressed="true"]');
       if (previous) {
         previous.setAttribute('aria-pressed', 'false');
-        previous.querySelector('.wallpaper-text span').textContent = '홈에 적용';
+        previous.querySelector('.wallpaper-state > span').textContent = '홈에 적용';
       }
       target.setAttribute('aria-pressed', 'true');
-      target.querySelector('.wallpaper-text span').textContent = '사용 중';
+      target.querySelector('.wallpaper-state > span').textContent = '사용 중';
       announce(wallpaper.title + ' 배경을 홈에 적용했어요.');
     } else if (target.dataset.meTab) {
       meTab = target.dataset.meTab;
@@ -671,7 +670,7 @@
     const done = topicDone(topic);
     const position = index + 1;
     const gauge = $('reels-gauge');
-    $('gauge-fill').style.width = position / total * 100 + '%';
+    $('gauge-fill').style.setProperty('--progress', position / total);
     $('gauge-label').textContent = (index + 1) + '/' + total + '장';
     const onQuiz = quizIds.has(reels.cards[reels.active]);
     $('gauge-state').textContent = done ? '주제 완료' : onQuiz ? (cardDone(reels.cards[reels.active]) ? '퀴즈 풀이 완료' : '확인 퀴즈') : '학습 중';
@@ -762,7 +761,13 @@
     const selected = state.saved.includes(id);
     state.saved = selected ? state.saved.filter((item) => item !== id) : [...state.saved, id];
     persist();
-    $('reels-save').setAttribute('aria-pressed', !selected);
+    const save = $('reels-save');
+    save.setAttribute('aria-pressed', !selected);
+    if (!reducedMotion.matches) {
+      const mark = save.querySelector('.icon');
+      for (const animation of mark.getAnimations()) animation.cancel();
+      mark.animate([{ scale: .94 }, { scale: 1.06, offset: .55 }, { scale: 1 }], { duration: 150, easing: 'ease-out' });
+    }
     announce(selected ? '저장을 해제했어요.' : '저장했어요.');
   });
 
@@ -778,6 +783,7 @@
         if (card === id) feed.children[position].querySelector('.reel-content').innerHTML = reelContent(id) + reelActions(id);
       }
       updateGauge();
+      slide.classList.add('answer-revealed');
       const feedback = slide.querySelector('.feedback');
       feedback.focus({ preventScroll: true });
       feedback.scrollIntoView({ block: 'nearest' });
@@ -859,7 +865,7 @@
       return;
     }
     if (view.hasChildNodes()) scrollTop[currentTab] = window.scrollY;
-    renderTab(tab, { scroll: 'restore', enter: true });
+    renderTab(tab, { scroll: 'restore' });
   }
 
   window.addEventListener('hashchange', route);

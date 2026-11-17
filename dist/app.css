@@ -96,6 +96,8 @@
   --ease: cubic-bezier(.2, 0, 0, 1);
   --dur-press: 110ms;
   --dur: 190ms;
+  --motion-feedback: 140ms;
+  --motion-reveal: 160ms;
 }
 
 /* 시대 색은 모두 같은 명도·채도 단계에서 색상만 다르다(OKLCH 기준). 흰 글자 대비 6.5:1 이상, 옅은 바탕 위 글자 7.7:1 이상. */
@@ -175,7 +177,6 @@ span[data-icon] { display: grid; }
 
 .shell { max-width: var(--column); min-height: 100dvh; margin-inline: auto; background: var(--bg); }
 #view { padding-bottom: calc(var(--tabbar-h) + max(var(--tabbar-gap), var(--safe-b)) + var(--s8)); }
-.view-enter { animation: fade var(--dur) var(--ease); }
 
 /* ───────── 하단 탭 ───────── */
 .tabbar {
@@ -197,7 +198,7 @@ span[data-icon] { display: grid; }
   -webkit-user-select: none;
 }
 .tab { display: grid; place-content: center; justify-items: center; gap: 2px; color: var(--ink-3); font-size: var(--text-caption); font-weight: var(--w-medium); line-height: 1.2; }
-.tab { border-radius: 999px; color: #dfd6d2; }
+.tab { border-radius: 999px; color: #dfd6d2; transition: background-color var(--dur-press) var(--ease), color var(--dur-press) var(--ease); }
 .tab[aria-current="page"] { background: #f0c4a8; color: #2d201a; font-weight: var(--w-heavy); box-shadow: inset 0 1px 0 #fff6; }
 .tab[aria-current="page"] .icon { stroke-width: 2.25; }
 .tab .icon { transition: transform var(--dur-press) var(--ease); }
@@ -253,7 +254,9 @@ span[data-icon] { display: grid; }
 .goal p { margin-top: var(--s2); color: var(--ink-3); font-size: var(--text-label); line-height: var(--lh-ui); }
 .goal .btn { margin-top: var(--s3); }
 .bar { height: 6px; margin-top: var(--s3); border-radius: var(--radius-full); background: var(--surface-2); overflow: hidden; }
-.bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width var(--dur) var(--ease); }
+.bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.quiz-progress > span { width: 100%; transform: scaleX(var(--progress)); transform-origin: left; }
+.quiz-progress > span.is-updating { animation: quiz-progress var(--motion-reveal) var(--ease); }
 .bar.is-thin { height: 2px; margin: 0 var(--gutter); }
 .bar.is-thin > span { background: var(--ink); }
 
@@ -327,7 +330,9 @@ a.row:active { opacity: .6; }
 .option.is-wrong { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
 .option.is-right .option-num, .option.is-wrong .option-num { background: transparent; color: inherit; }
 
-.feedback { margin-top: var(--s4); padding: var(--s4); border-radius: var(--radius); background: var(--surface); scroll-margin-bottom: 160px; animation: rise var(--dur) var(--ease); }
+.feedback { margin-top: var(--s4); padding: var(--s4); border-radius: var(--radius); background: var(--surface); scroll-margin-bottom: 160px; }
+.answer-revealed .option-mark .icon { animation: motion-in var(--motion-feedback) var(--ease); }
+.answer-revealed .feedback { animation: motion-in var(--motion-reveal) var(--ease); }
 .feedback h3 { display: flex; align-items: flex-start; gap: 6px; font-size: var(--text-body); font-weight: var(--w-heavy); letter-spacing: var(--track-title); line-height: var(--lh-ui); }
 .feedback h3 .icon { width: 20px; height: 20px; margin-top: 1px; stroke-width: 2.5; }
 .feedback.is-ok h3 { color: var(--ok); }
@@ -365,16 +370,21 @@ a.row:active { opacity: .6; }
   border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
   color: var(--ink); text-align: left;
 }
+.wallpaper-tile[data-wallpaper] { transition: border-color 120ms var(--ease), transform var(--dur-press) var(--ease); }
+.wallpaper-tile[data-wallpaper]:active { transform: scale(.98); }
 .wallpaper-tile[aria-pressed="true"] { border-color: var(--accent); }
 .wallpaper-tile img { display: block; width: 100%; aspect-ratio: 6 / 5; object-fit: cover; object-position: 50% 67%; }
 .wallpaper-tile.is-locked img { opacity: .48; }
 .wallpaper-text { display: grid; align-content: space-between; gap: var(--s1); padding: var(--s2); }
 .wallpaper-text strong { font-size: var(--text-sm); word-break: keep-all; overflow-wrap: anywhere; }
-.wallpaper-text span { color: var(--ink-2); font-size: var(--text-label); }
+.wallpaper-state { display: flex; align-items: center; gap: 0; color: var(--ink-2); font-size: var(--text-label); }
+.wallpaper-check { width: 0; opacity: 0; color: var(--accent); transition: opacity 120ms var(--ease); }
+.wallpaper-tile[aria-pressed="true"] .wallpaper-check { width: 16px; margin-inline-end: var(--s1); opacity: 1; }
 .quiz-reward {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2);
   margin: 0 var(--gutter) var(--s5); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius);
 }
+.quiz-reward.is-earned.is-appearing { animation: motion-in var(--motion-reveal) var(--ease); }
 .quiz-reward p { margin-top: var(--s1); color: var(--ink-2); font-size: var(--text-sm); }
 @media (min-width: 440px) {
   .wallpaper-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -431,7 +441,7 @@ body.viewer-open { overflow: hidden; }
 /* 주제 진도 게이지: 작고 투명한 녹색 막대 */
 .gauge { flex: 1; display: flex; align-items: center; gap: var(--s3); min-width: 0; height: 36px; padding: 0 14px; border-radius: var(--radius-full); }
 .gauge-track { flex: 1; height: 6px; border-radius: var(--radius-full); background: #ffffff26; overflow: hidden; }
-.gauge-fill { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gauge), var(--gauge-2)); opacity: .82; box-shadow: 0 0 12px var(--gauge); transition: width 420ms var(--ease); }
+.gauge-fill { display: block; width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gauge), var(--gauge-2)); opacity: .82; box-shadow: 0 0 12px var(--gauge); transform: scaleX(var(--progress, 0)); transform-origin: left; transition: transform var(--motion-reveal) var(--ease); }
 .gauge-label { flex: none; color: var(--story-ink-2); font-size: var(--text-caption); font-weight: var(--w-semi); line-height: 1; }
 .gauge-label span + span { margin-inline-start: var(--s2); }
 .gauge-track.is-done + .gauge-label #gauge-state { color: var(--gauge-2); }
@@ -466,9 +476,8 @@ body.viewer-open { overflow: hidden; }
 
 /* ───────── 모션 ───────── */
 @keyframes fade { from { opacity: 0; } }
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
-@keyframes slide-next { from { opacity: 0; transform: translateX(14px); } }
-@keyframes slide-prev { from { opacity: 0; transform: translateX(-14px); } }
+@keyframes motion-in { from { opacity: .65; } }
+@keyframes quiz-progress { from { transform: scaleX(var(--previous-progress)); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -647,26 +656,8 @@ body.viewer-open { overflow: hidden; }
   text-shadow: 0 1px 3px #000, 0 0 6px #000;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .home-photo-first #view,
-  .home-photo-first .tabbar { visibility: hidden; }
-  .home-reveal #view { animation: reveal-home 300ms ease-out; }
-  .home-reveal .tabbar { animation: fade 300ms ease-out; }
-  .home-reveal .home-review,
-  .home-page:not(.home-photo-first) .view-enter .home-review {
-    animation: home-review-in 240ms ease-out 100ms both;
-  }
-}
-
-@keyframes home-review-in {
-  from { opacity: 0; transform: translateY(-5px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes reveal-home {
-  from { opacity: 0; transform: translateY(7px); }
-  to { opacity: 1; transform: translateY(0); }
-}
+.home-page .resume.home-intro { animation: motion-in var(--dur) var(--ease); }
+.home-review.is-appearing { animation: fade var(--motion-reveal) var(--ease); }
 
 @media (prefers-reduced-transparency: reduce) {
   .tabbar { background: #221f21; }
