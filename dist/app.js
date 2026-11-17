@@ -449,8 +449,8 @@
         '<button type="button" data-me-tab="' + tab + '" aria-pressed="' + (tab === meTab) + '">' + labels[tab] +
         (tab in counts ? '<span class="num">' + counts[tab] + '</span>' : '') + '</button>').join('') + '</div>' +
       (meTab === 'backgrounds' ? wallpapersView() : lists[meTab]) +
-      '<footer class="service-info"><p>© 2026 한국사 한컷 · 강종호</p><details><summary>서비스 정보</summary>' +
-      '<p>사이트 디자인·코드의 무단 사용·복제·배포를 금지합니다.</p></details></footer>';
+      '<footer class="service-info"><p>© 2026 강종호. All rights reserved.</p><details><summary>서비스 정보</summary>' +
+      '<p>본 사이트의 독창적인 디자인, 콘텐츠 및 소스코드에 대한 권리를 보유합니다. 법령상 허용되는 경우를 제외한 무단 복제·수정·재배포를 금지합니다.</p></details></footer>';
   }
 
   // ───────── 탭 화면 그리기 ─────────
