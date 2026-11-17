@@ -459,17 +459,8 @@
   const TABS = { home: ['홈', homeView], explore: ['릴스', exploreView], quiz: ['퀴즈', quizView], me: ['내 기록', meView] };
   const scrollTop = {};
   let currentTab = 'home';
-  let homeIntroShown = false;
-  try { homeIntroShown = sessionStorage.getItem('history-cafe-home-intro') === 'seen'; } catch { /* This visit still gets one reveal. */ }
-
-  function revealHome() {
-    if (homeIntroShown) return;
-    homeIntroShown = true;
-    try { sessionStorage.setItem('history-cafe-home-intro', 'seen'); } catch { /* Keep the in-memory guard. */ }
-    if (!reducedMotion.matches) view.querySelector('.resume')?.classList.add('home-intro');
-  }
-
   function renderTab(tab, { scroll = 'keep' } = {}) {
+    const enteringHome = tab === 'home' && (currentTab !== 'home' || !view.hasChildNodes());
     const reviewWasVisible = currentTab === 'home' && view.querySelector('.home-review');
     currentTab = tab;
     document.body.classList.toggle('home-page', tab === 'home');
@@ -481,7 +472,7 @@
     });
     view.innerHTML = TABS[tab][1]();
     if (tab === 'home' && ['', '#home'].includes(location.hash)) {
-      revealHome();
+      if (enteringHome && !reducedMotion.matches) view.querySelector('.resume')?.classList.add('home-intro');
       if (!reviewWasVisible) view.querySelector('.home-review')?.classList.add('is-appearing');
     } else if (tab === 'quiz' && !quiz.rewardShown) {
       const reward = view.querySelector('.quiz-reward.is-earned');
@@ -755,8 +746,8 @@
     if (!reducedMotion.matches && mark.animate) {
       bookmarkMotion?.cancel();
       bookmarkMotion = mark.animate([
-        { transform: 'scale(.94)' }, { transform: 'scale(1.06)', offset: .55 }, { transform: 'scale(1)' },
-      ], { duration: 150, easing: 'ease-out' });
+        { transform: 'scale(.85)' }, { transform: 'scale(1.12)', offset: .55 }, { transform: 'scale(1)' },
+      ], { duration: 200, easing: 'ease-out' });
     }
     announce(selected ? '저장을 해제했어요.' : '저장했어요.');
   });
