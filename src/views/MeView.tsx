@@ -1,4 +1,5 @@
 import { flushSync } from 'react-dom';
+import { trackingEnabled } from '../analytics';
 import { Empty, GoalCard, focusIn } from '../components/common';
 import { Icon } from '../components/Icon';
 import { eraKey, eraShort, ownerOf, topics } from '../lib/content';
@@ -142,6 +143,7 @@ export function MeView() {
       </div>
       {meTab === 'backgrounds' ? <Wallpapers /> : meTab === 'saved' ? <SavedList saved={concept.saved} /> : <MissedList />}
       <footer className="service-info">
+        {trackingEnabled && <p className="service-note">서비스를 고치는 데 쓰려고 이름이나 연락처 없이 익명으로 사용 기록(카드 열람, 퀴즈 풀이)을 모아요.</p>}
         <p>© 2026 강종호. All rights reserved.</p>
         <details>
           <summary>서비스 정보</summary>

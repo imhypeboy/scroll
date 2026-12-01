@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon';
 import { cardCount, cardIds, eraKey, eraShort, nextTopicAfter, ownerOf, questionById, quizIds, topics } from '../lib/content';
 import { prefersReducedMotion, reducedMotionQuery } from '../lib/motion';
 import { cardDone, resumeIndex, topicDone, topicHref } from '../lib/progress';
-import { announce, answer, getState, toggleSaved, useAppState, viewCard } from '../store';
+import { announce, answerReel, getState, toggleSaved, useAppState, viewCard } from '../store';
 import type { Topic } from '../types';
 
 export interface ViewerRequest {
@@ -170,7 +170,7 @@ export function ReelsViewer({ request, onClose }: { request: ViewerRequest | nul
   function chooseOption(index: number, id: string, choice: number) {
     let answered = false;
     flushSync(() => {
-      answered = answer(questionById.get(id)!, choice);
+      answered = answerReel(questionById.get(id)!, choice);
       if (answered) setRevealed(index);
     });
     if (!answered) return;

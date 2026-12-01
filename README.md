@@ -30,7 +30,7 @@ npm run dev
 
 ## 구조
 
-React 19 + TypeScript + Vite로 만든 정적 사이트입니다. 서버는 없고 학습 기록은 브라우저(localStorage)에 저장합니다.
+React 19 + TypeScript + Vite로 만든 정적 사이트입니다. 서버는 없고 학습 기록은 브라우저(localStorage)에 저장합니다. 서비스 개선을 위한 익명 사용 기록만 Supabase에 저장하며, 설정 방법은 [이벤트 정의](docs/events.md#연결-순서)에 있습니다.
 
 | 위치 | 역할 |
 | --- | --- |
@@ -38,13 +38,14 @@ React 19 + TypeScript + Vite로 만든 정적 사이트입니다. 서버는 없�
 | [`src/views/`](src/views/) | 홈, 릴스(주제 목록), 퀴즈, 내 기록 화면 |
 | [`src/reels/ReelsViewer.tsx`](src/reels/ReelsViewer.tsx) | 세로로 넘기는 개념 카드 뷰어 |
 | [`src/store.ts`](src/store.ts) | 앱 상태와 액션, 브라우저 저장 |
+| [`src/analytics/`](src/analytics/) | 익명 이벤트 수집(익명 ID, 실험 변형 배정, Supabase 전송) |
 | [`src/lib/`](src/lib/) | 콘텐츠 색인, 진도 계산, 저장 형식, 주소 해석, 홈 배경 보상 |
 | [`src/data/`](src/data/) | 개념 카드·확인 퀴즈, 심화 기출 650문항의 시대·정답·배점, 연습 문항, 홈 배경 목록 |
 | [`src/styles/app.css`](src/styles/app.css) | 화면 구조, 테마, 릴스 스타일 |
+| [`supabase/`](supabase/) | 이벤트 테이블·보안 규칙, 지표 조회 뷰, 점검 쿼리(SQL) |
+| [`docs/`](docs/) | [PRD](docs/prd.md), [이벤트 정의](docs/events.md), [의사결정 기록](docs/decisions.md) |
 | [`public/`](public/) | 기출 원문 이미지(`exam-images/`), 홈 배경 사진(`wallpapers/`), 표지 이미지 |
 | [`vercel.json`](vercel.json) | Vite로 빌드해 `dist`를 게시하는 Vercel 설정 |
-
-Vanilla JS에서 옮긴 이유와 방법은 [`docs/decisions.md`](docs/decisions.md)에 적었습니다.
 
 ## 배포와 출처
 

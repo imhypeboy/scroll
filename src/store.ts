@@ -1,7 +1,8 @@
 // 앱 상태 저장소. useSyncExternalStore로 구독하는 작은 외부 스토어다.
 // 상태는 매번 새 객체로 바꾸고(불변 갱신), 개념 진도·풀이 기록·배경은 바뀔 때마다 브라우저에 저장한다.
 import { useSyncExternalStore } from 'react';
-import { ALL_ERAS, GOAL, examOriginal, quizIds } from './lib/content';
+import { track, type QuizSource } from './analytics';
+import { ALL_ERAS, GOAL, examOriginal, ownerOf, quizIds } from './lib/content';
 import { dayKey, missCount, pendingReview, solvedIds } from './lib/progress';
 import { CONCEPT_KEY, RECORD_KEY, WALLPAPER_KEY, loadConcept, loadRecord, loadWallpaperId, save, type ConceptState, type StudyRecord } from './lib/storage';
 import { defaultWallpaper, isUnlocked, wallpaperById, wallpaperProgress, wallpapersByEra } from './lib/wallpapers';
@@ -24,6 +25,8 @@ export interface QuizState {
   earned: Wallpaper[];
   /** 배경 획득 알림의 등장 효과는 세트마다 한 번만 보여 준다. */
   rewardShown: boolean;
+  /** 세트를 열 때마다 바뀌는 번호. 세트 단위 이벤트(quiz_start, quiz_complete)를 한 번씩만 보내는 데 쓴다. */
+  setId: number;
 }
 
 export interface AppState {
@@ -50,7 +53,7 @@ function createState(): AppState {
     record,
     answers: new Map(),
     wallpaper: initialWallpaper(record),
-    quiz: { mode: 'all', era: ALL_ERAS, index: 0, offset: 0, deck: null, pool: [], earned: [], rewardShown: false },
+    quiz: { mode: 'all', era: ALL_ERAS, index: 0, offset: 0, deck: null, pool: [], earned: [], rewardShown: false, setId: 0 },
     meTab: 'saved',
     status: '',
   };
@@ -91,9 +94,10 @@ export function resetState() {
 export const announce = (status: string) => setState(() => ({ status }));
 
 /** 답을 기록한다. 이번 방문에서 이미 답한 문항이면 false. */
-export function answer(item: Question, choice: number): boolean {
+export function answer(item: Question, choice: number, source: QuizSource): boolean {
   if (state.answers.has(item.id)) return false;
   const correct = choice === item.correct;
+  track('quiz_answer', { source, question_id: item.id, era: item.era, correct });
   setState(({ answers, record, concept }) => {
     const day = dayKey();
     const today = Array.isArray(record.days[day]) ? record.days[day] : [];
@@ -140,6 +144,17 @@ export function viewCard(topicId: string, cardId: string, moved: boolean) {
       tip: concept.tip || moved,
     },
   }));
+  const { topic, index } = ownerOf(cardId);
+  track('card_view', {
+    card_id: cardId, topic_id: topicId, era: topic.era, position: index + 1, kind: quizIds.has(cardId) ? 'quiz' : 'lesson',
+  }, cardId);
+}
+
+/** 릴스 확인 퀴즈에 답한다. 확인 퀴즈마다 첫 답에서 퀴즈 시작으로 센다. */
+export function answerReel(item: Question, choice: number) {
+  if (state.answers.has(item.id)) return false;
+  track('quiz_start', { source: 'reels', era: item.era }, 'reels:' + item.id);
+  return answer(item, choice, 'reels');
 }
 
 /** 저장 상태를 뒤집고 새 상태(저장됨이면 true)를 돌려준다. */
@@ -160,8 +175,9 @@ function setQuiz(update: (quiz: QuizState) => Partial<QuizState>) {
 const quizBase = (quiz: QuizState) => (quiz.mode === 'review' ? pendingReview(state.record) : examOriginal);
 const setOf = (quiz: QuizState, offset: number) => ({
   deck: quiz.mode === 'review' ? quiz.pool : quiz.pool.slice(offset, offset + GOAL),
-  offset, index: 0, earned: [], rewardShown: false,
+  offset, index: 0, earned: [], rewardShown: false, setId: quiz.setId + 1,
 });
+const quizSource = (quiz: QuizState): Exclude<QuizSource, 'reels'> => (quiz.mode === 'review' ? 'review' : 'quiz');
 
 /** 지금 모드와 시대로 문제 목록을 다시 만든다. 틀린 문제 목록은 푸는 동안 순서가 바뀌지 않도록 이때 한 번 정한다. */
 export function buildDeck() {
@@ -181,6 +197,7 @@ export function setQuizMode(mode: QuizMode) {
   if (state.quiz.mode === mode && state.quiz.deck) return;
   setQuiz(() => ({ mode, era: ALL_ERAS }));
   buildDeck();
+  if (mode === 'review') track('review_open', { wrong_count: state.quiz.pool.length });
 }
 
 export function setQuizEra(era: string) {
@@ -192,6 +209,15 @@ export const resetQuizDeck = () => setQuiz(() => ({ deck: null }));
 
 export function moveQuiz(delta: number) {
   setQuiz((quiz) => ({ index: Math.max(0, Math.min(quiz.deck?.length ?? 0, quiz.index + delta)) }));
+  const { quiz, answers } = state;
+  if (!quiz.deck?.length || quiz.index < quiz.deck.length) return;
+  // 결과 화면에 도착. 한 문제도 답하지 않은 세트는 시작하지 않은 것으로 본다.
+  const answered = quiz.deck.filter((item) => answers.has(item.id));
+  if (!answered.length) return;
+  track('quiz_complete', {
+    source: quizSource(quiz), era: quiz.era, count: quiz.deck.length, answered: answered.length,
+    score: answered.filter((item) => answers.get(item.id) === item.correct).length,
+  }, String(quiz.setId));
 }
 
 export function restartQuiz() {
@@ -207,7 +233,9 @@ export const markRewardShown = () => setQuiz(() => ({ rewardShown: true }));
 export function answerQuiz(item: Question, choice: number) {
   const rewards = state.quiz.mode === 'all' ? wallpapersByEra.get(item.era) : undefined;
   const before = rewards ? wallpaperProgress(state.record) : null;
-  if (!answer(item, choice)) return false;
+  if (state.answers.has(item.id)) return false;
+  track('quiz_start', { source: quizSource(state.quiz), era: state.quiz.era }, String(state.quiz.setId));
+  if (!answer(item, choice, quizSource(state.quiz))) return false;
   if (rewards && before) {
     const after = wallpaperProgress(state.record);
     const opened = rewards.filter((wallpaper) => !isUnlocked(wallpaper, before) && isUnlocked(wallpaper, after));

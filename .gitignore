@@ -4,3 +4,6 @@ node_modules/
 tmp/
 dist/
 *.tsbuildinfo
+.env
+.env.*
+!.env.example
