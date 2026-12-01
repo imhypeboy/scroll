@@ -1,5 +1,8 @@
 // The last two values are the muted colors sampled from each photo’s top and bottom.
-const homeWallpapers = [
+// [시대, id, 제목, 필요한 문제 수, 위쪽 색, 아래쪽 색]
+export type WallpaperEntry = [era: string, id: string, title: string, milestone: number, top: string, bottom: string];
+
+export const homeWallpapers: WallpaperEntry[] = [
   ["선사·여러 나라","neolithic-potter","신석기 마을의 토기 장인",5,"#1b1c1c","#332e29"],
   ["선사·여러 나라","dolmen","고인돌을 세우는 사람들",15,"#3d3c3e","#333029"],
   ["고대","goguryeo-mural","고구려 고분 벽화를 그리다",5,"#161310","#312c27"],

@@ -1,4 +1,6 @@
-const questions = [
+import type { Question } from '../types';
+
+export const questions: Question[] = [
   {
     id: 'sejong', era: '조선', theme: '문화', topic: '조선의 문자와 학문',
     prompt: '다음 단서에 해당하는 조선의 왕은?',

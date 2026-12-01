@@ -1,7 +1,11 @@
 // 국사편찬위원회 한국사능력검정시험 68~80회 심화 공식 문제지·정답표.
 // 문항 배열: [시대, 정답 번호, 배점, PDF 쪽, 이미지 너비, 이미지 높이].
+import type { Question } from '../types';
+
+type RoundItem = [era: number, answer: number, points: number, page: number, width: number, height: number];
+
 const examOriginalEras = ["선사·여러 나라", "고대", "남북국", "고려", "조선", "개화기", "일제강점기", "대한민국", "시대 종합"];
-const examOriginalRounds = {
+const examOriginalRounds: Record<string, RoundItem[]> = {
   68: [
     [0, 1, 1, 1, 567, 535], // 1번
     [0, 4, 2, 1, 567, 602], // 2번
@@ -681,7 +685,7 @@ const examOriginalRounds = {
 };
 
 const examAnswerOptions = ['1번', '2번', '3번', '4번', '5번'];
-const examOriginal = Object.entries(examOriginalRounds).reverse().flatMap(([round, items]) =>
+export const examOriginal: Question[] = Object.entries(examOriginalRounds).reverse().flatMap(([round, items]) =>
   items.map(([era, answer, points, page, width, height], index) => {
     const number = index + 1;
     const title = '제' + round + '회 ' + number + '번';

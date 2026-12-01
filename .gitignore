@@ -2,3 +2,5 @@
 .vercel/
 node_modules/
 tmp/
+dist/
+*.tsbuildinfo

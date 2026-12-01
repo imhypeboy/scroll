@@ -1,5 +1,7 @@
 // PDF page numbers include the cover. Each topic follows a table or section in the supplied notes.
-const historyCurriculum = [
+import type { Topic } from '../types';
+
+export const historyCurriculum: Topic[] = [
   {
     id: 'prehistoric', era: '선사·여러 나라', title: '돌 하나로 읽는 시대', summary: '주먹도끼부터 철제 농기구까지', pages: [2],
     lessons: [

@@ -1,7 +1,9 @@
 // 국사편찬위원회 한능검 심화 68~80회에서 고른 소재로 작성한 연습 문항.
 // 보기의 정답 위치는 해당 회차의 공식 정답표를 따른다.
+import type { Question } from '../types';
+
 const examPost = 'https://www.historyexam.go.kr/pst/view.do?bbs=dat&pst_sno=';
-const examSourceLinks = {
+export const examSourceLinks: Record<number, string> = {
   68: examPost + '1000029984',
   69: examPost + '1000029997',
   70: examPost + '1000030012',
@@ -17,7 +19,7 @@ const examSourceLinks = {
   80: examPost + '1000030154',
 };
 
-const examPractice = [
+export const examPractice: Question[] = [
   // 제80회 6번 소재
   {
     id: 'advanced-80-6', round: 80, number: 6, era: "남북국", topic: "통일 신라의 왕권",
