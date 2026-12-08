@@ -10,6 +10,7 @@ import { ExploreView } from './views/ExploreView';
 import { HomeView } from './views/HomeView';
 import { MeView } from './views/MeView';
 import { QuizView } from './views/QuizView';
+import { AuthModal } from './auth/AuthView';
 
 const TABS: Record<TabName, { label: string; icon: IconName; View: () => ReactNode }> = {
   home: { label: '홈', icon: 'home', View: HomeView },
@@ -32,6 +33,7 @@ function initialTab(): TabName {
 export function App() {
   const { wallpaper, status } = useAppState();
   const [tab, setTab] = useState(initialTab);
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | null>(null);
   const [viewer, setViewer] = useState<ViewerRequest | null>(null);
   const [homePhoto, setHomePhoto] = useState<string>();
   const [, rerender] = useState(0);
@@ -40,6 +42,7 @@ export function App() {
   const live = useRef({
     started: false, tab, viewerOpen: false, rendered: false,
     routesHandled: 0, nonce: 0, scrollTop: {} as Partial<Record<TabName, number>>,
+    authOpen: false, authHasHistory: false,
   });
   const pending = useRef<{ scroll: ScrollMode; focusView: boolean } | null>(null);
 
@@ -50,6 +53,8 @@ export function App() {
     s.routesHandled += 1;
 
     if (target.kind === 'topic') {
+      s.authOpen = false;
+      setAuthMode(null);
       if (!s.viewerOpen) s.scrollTop[s.tab] = window.scrollY;
       s.viewerOpen = true;
       s.nonce += 1;
@@ -58,6 +63,13 @@ export function App() {
     }
 
     const next = target.tab;
+    if (next === 'me' && (target.sub === 'login' || target.sub === 'signup')) {
+      if (!s.authOpen) { s.authOpen = true; s.authHasHistory = s.rendered; }
+      setAuthMode(target.sub);
+      return;
+    }
+    s.authOpen = false;
+    setAuthMode(null);
     if (!target.known) history.replaceState(null, '', '#home'); // 모르는 주소는 홈으로 정리한다.
     if (next === 'quiz') {
       // 다른 화면에서 틀린 문제로 들어올 때는 그사이 새로 틀린 문제까지 담아 목록을 다시 만든다.
@@ -98,12 +110,17 @@ export function App() {
     else location.replace('#' + live.current.tab);
   }, []);
 
+  const closeAuth = useCallback(() => {
+    if (live.current.authHasHistory) history.back();
+    else location.replace('#me');
+  }, []);
+
   // 화면 전환 뒤처리: 본문 표시 상태, 제목, 스크롤, 초점.
   useLayoutEffect(() => {
     document.body.classList.toggle('home-page', tab === 'home');
     document.body.classList.toggle('viewer-open', viewer !== null);
     if (tab === 'home') setHomePhoto(wallpaper.path);
-    if (!viewer) document.title = (tab === 'home' ? '' : TABS[tab].label + ' · ') + '한국사 한컷';
+    if (!viewer) document.title = (authMode ? (authMode === 'signup' ? '회원가입' : '로그인') + ' · ' : tab === 'home' ? '' : TABS[tab].label + ' · ') + '한국사 한컷';
     const action = pending.current;
     if (!action) return;
     pending.current = null;
@@ -152,6 +169,7 @@ export function App() {
         </nav>
       </div>
       <ReelsViewer request={viewer} onClose={closeViewer} />
+      {authMode && <AuthModal mode={authMode} onClose={closeAuth} />}
       <div className="sr-only" id="status" role="status">{status}</div>
     </>
   );

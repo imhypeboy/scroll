@@ -17,6 +17,8 @@ export const examSourceLinks: Record<number, string> = {
   78: examPost + '1000030119',
   79: examPost + '1000030131',
   80: examPost + '1000030154',
+  // 사용자 제공 공식 PDF. 게시물 주소를 확인하기 전에는 공식 자료실로 안내한다.
+  81: 'https://www.historyexam.go.kr/pst/list.do?bbs=dat',
 };
 
 export const examPractice: Question[] = [

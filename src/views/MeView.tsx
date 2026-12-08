@@ -8,6 +8,7 @@ import { ME_TABS, type MeTab } from '../lib/router';
 import { defaultWallpaper, isUnlocked, wallpaperProgress, wallpapersByEra } from '../lib/wallpapers';
 import { selectWallpaper, setMeTab, useAppState } from '../store';
 import type { Wallpaper } from '../types';
+import { AccountCard } from '../auth/AuthView';
 
 const LABELS: Record<MeTab, string> = { saved: '저장', missed: '틀린 문제', backgrounds: '홈 배경' };
 
@@ -125,6 +126,7 @@ export function MeView() {
   return (
     <>
       <header className="page-head"><h1>내 기록</h1></header>
+      <AccountCard />
       <dl className="stats">
         {stats.map(([value, label]) => (
           <div className="stat" key={label}>
