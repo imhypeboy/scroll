@@ -1,4 +1,5 @@
 const PATHS = {
+  logout: <><path d="M9 4H4v16h5M10 12h11m-4-4 4 4-4 4" /></>,
   home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
   reels: <><rect x="3" y="3" width="18" height="18" rx="5" /><path d="m10 8 6 4-6 4z" /></>,
   quiz: <><rect x="3.5" y="3.5" width="17" height="17" rx="4" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>,

@@ -201,6 +201,14 @@ span[data-icon] { display: grid; }
 .account-heading h2 { font-size: var(--text-body); font-weight: var(--w-semi); }
 .account-heading p { color: var(--ink-3); font-size: var(--text-label); margin-top: var(--s1); }
 .account-actions { display: flex; align-items: center; gap: var(--s5); }
+.account-member-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.btn.account-logout { min-height: 44px; gap: var(--s2); background: var(--surface-2); color: var(--ink); border: 1px solid var(--ink-3); flex-shrink: 0; font-weight: var(--w-semi); }
+.btn.account-logout:hover { background: var(--accent); color: var(--on-accent); }
+.account-logout:disabled { opacity: .55; cursor: wait; }
+.sync-status { display: grid; gap: var(--s1); color: var(--ink-2); font-size: var(--text-label); }
+.sync-status small { color: var(--ink-3); }
+.sync-status[data-status="error"] { color: var(--bad); }
+.sync-retry { display: inline-flex; align-items: center; justify-self: start; gap: var(--s2); min-height: 44px; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .account-login { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--tap); font-size: var(--text-sm); }
 @media (prefers-reduced-motion: reduce) { .kakao-button { transition: none; } .kakao-button:active:not(:disabled) { transform: none; } }
 #view { padding-bottom: calc(var(--tabbar-h) + max(var(--tabbar-gap), var(--safe-b)) + var(--s8)); }

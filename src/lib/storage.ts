@@ -8,6 +8,9 @@ export const WALLPAPER_KEY = 'history-cafe-wallpaper-v1';
 // 기존 기록의 소유자는 알 수 없으므로 비회원 영역에 보존한다.
 // 계정별 분리는 이 브라우저 안에서만 동작하며 서버 동기화·암호화를 뜻하지 않는다.
 let studyOwner: string | null = null;
+const changeListeners = new Set<(success: boolean) => void>();
+export const getStorageOwner = () => studyOwner;
+export function onStudySave(listener: (success: boolean) => void) { changeListeners.add(listener); return () => { changeListeners.delete(listener); }; }
 const studyKeys = new Set([CONCEPT_KEY, RECORD_KEY, WALLPAPER_KEY]);
 export const scopedStudyKey = (key: string) => studyOwner && studyKeys.has(key) ? key + ':user:' + encodeURIComponent(studyOwner) : key;
 export function setStorageOwner(owner: string | null): boolean {
@@ -97,8 +100,10 @@ export function loadWallpaperId(): string | null {
 export function save(key: string, value: unknown): boolean {
   try {
     localStorage.setItem(scopedStudyKey(key), typeof value === 'string' ? value : JSON.stringify(value));
+    if (studyKeys.has(key)) changeListeners.forEach((listener) => listener(true));
     return true;
   } catch {
+    if (studyKeys.has(key)) changeListeners.forEach((listener) => listener(false));
     return false;
   }
 }

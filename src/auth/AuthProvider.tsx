@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { Session } from '@supabase/auth-js';
 import { authCallbackUrl, authClient, authErrorMessage } from './client';
 import { switchStudyOwner } from '../store';
+import { flushStudySync, startSync } from '../sync/engine';
+import { logOperation } from '../sync/api';
 
 type AuthState = {
   session: Session | null;
@@ -18,6 +20,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(Boolean(authClient));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useEffect(() => startSync(session?.user.id ?? null), [session?.user.id]);
+  useEffect(() => {
+    if (!session) return;
+    const report = () => logOperation(session.user.id, 'client_error', 'runtime');
+    window.addEventListener('error', report); window.addEventListener('unhandledrejection', report);
+    return () => { window.removeEventListener('error', report); window.removeEventListener('unhandledrejection', report); };
+  }, [session?.user.id]);
 
   useEffect(() => {
     if (!authClient) return;
@@ -66,11 +75,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!authClient || busy) return;
     setBusy(true); setError('');
     try {
+      // Pending changes remain in the account's local cache even if the network fails.
+      await flushStudySync();
+      if (session) logOperation(session.user.id, 'logout_requested');
       const { error: failure } = await authClient.auth.signOut({ scope: 'local' });
       if (failure) throw failure;
       switchStudyOwner(null);
       setSession(null);
-    } catch { setError('로그아웃하지 못했어요. 다시 시도해 주세요.'); }
+    } catch { if (session) logOperation(session.user.id, 'auth_failed', 'auth'); setError('로그아웃하지 못했어요. 다시 시도해 주세요.'); }
     finally { setBusy(false); }
   };
 
