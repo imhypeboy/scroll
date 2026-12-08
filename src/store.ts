@@ -95,6 +95,13 @@ export function switchStudyOwner(owner: string | null) {
   if (setStorageOwner(owner)) resetState();
 }
 
+/** 동기화 갱신은 현재 퀴즈 위치와 이번 방문 답안을 유지한다. */
+export function refreshStudyRecords() {
+  const record = loadRecord();
+  state = { ...state, concept: loadConcept(), record, wallpaper: initialWallpaper(record) };
+  listeners.forEach((listener) => listener());
+}
+
 // 다른 탭에서 변경한 현재 소유자 기록만 반영한다.
 if (typeof window !== 'undefined') window.addEventListener('storage', (event) => {
   if (event.storageArea === localStorage && isActiveStudyKey(event.key)) resetState();

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Icon } from '../components/Icon';
 import { useAuth } from './AuthProvider';
+import { retrySync, useSyncState } from '../sync/engine';
 
 export function KakaoButton({ signup = false }: { signup?: boolean }) {
   const { signIn, busy, loading } = useAuth();
@@ -46,10 +47,15 @@ export function AuthModal({ mode, onClose }: { mode: 'signup' | 'login'; onClose
 
 export function AccountCard() {
   const { session, loading, busy, error, signOut } = useAuth();
+  const sync = useSyncState();
   const nickname: unknown = session?.user.user_metadata?.name ?? session?.user.user_metadata?.preferred_username;
   return <section className="account-card" aria-label="내 계정">
-    <div className="account-heading"><Icon name="user" /><div><h2>{loading ? '계정 확인 중…' : session ? (typeof nickname === 'string' ? nickname + '님' : '카카오 회원') : '카카오로 간편하게 시작하세요'}</h2><p>{session ? '카카오 계정으로 로그인했어요.' : '이메일·비밀번호 입력 없이 로그인해요.'}</p></div></div>
-    {session ? <button className="btn btn-ghost" disabled={busy} onClick={() => void signOut()}>{busy ? '로그아웃 중…' : '로그아웃'}</button> : <div className="account-actions"><a className="btn btn-primary" href="#me/signup">회원가입</a><a className="account-login" href="#me/login">로그인<Icon name="right" className="icon-sm" /></a></div>}
+    <div className="account-heading"><Icon name="user" /><div><h2>{loading ? '계정 확인 중…' : session ? (typeof nickname === 'string' ? nickname + '님' : '카카오 회원') : '카카오로 간편하게 시작하세요'}</h2><p>{session ? '학습 기록을 계정에 보관해요.' : '로그인하고 다른 기기에서도 이어서 공부하세요.'}</p></div></div>
+    {session ? <div className="account-member-actions"><div className="sync-status" role="status" aria-live="polite" data-status={sync.status}>
+      <span>{sync.status === 'saved' ? '계정에 저장됨' : sync.status === 'syncing' ? '기록 동기화 중…' : sync.status === 'pending' ? '기기에 저장됨 · 동기화 대기' : sync.status === 'error' ? (sync.code === 'storage' ? '기기 저장 실패 · 저장 공간을 확인해 주세요' : sync.code === 'auth' ? '로그인을 다시 확인해 주세요' : '기기에 저장됨 · 동기화 실패') : '기록 확인 중…'}</span>
+      {sync.updatedAt && sync.status === 'saved' && <small>최근 동기화 {new Date(sync.updatedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}</small>}
+      {sync.status === 'error' && <button type="button" className="sync-retry" onClick={() => void retrySync()}>다시 시도<Icon name="retry" className="icon-sm" /></button>}
+    </div><button type="button" className="btn account-logout" disabled={busy} onClick={() => void signOut()}><Icon name="logout" className="icon-sm" />{busy ? '로그아웃 중…' : '로그아웃'}</button></div> : <div className="account-actions"><a className="btn btn-primary" href="#me/signup">회원가입</a><a className="account-login" href="#me/login">로그인<Icon name="right" className="icon-sm" /></a></div>}
     {error && <p className="auth-error" role="alert">{error}</p>}
   </section>;
 }
