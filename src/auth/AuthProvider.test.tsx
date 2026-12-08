@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from './AuthProvider';
 import { authCallbackUrl, authErrorMessage } from './client';
+import { getState, resetState, switchStudyOwner, toggleSaved } from '../store';
 
 const fake = vi.hoisted(() => ({
   initialize: vi.fn(), getSession: vi.fn(), signInWithOAuth: vi.fn(), signOut: vi.fn(), unsubscribe: vi.fn(),
@@ -21,6 +22,9 @@ function Harness() {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  switchStudyOwner(null);
+  localStorage.clear();
+  resetState();
   history.replaceState(null, '', '/#me/login');
   fake.initialize.mockResolvedValue({ error: null });
   fake.getSession.mockResolvedValue({ data: { session: null }, error: null });
@@ -78,9 +82,23 @@ describe('Kakao authentication', () => {
     fake.signOut.mockResolvedValue({ error: new Error('network') });
     render(<AuthProvider><Harness /></AuthProvider>);
     await screen.findByText('signed-in');
+    toggleSaved('prehistoric-lesson-1');
     fireEvent.click(screen.getByText('logout'));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('로그아웃하지 못했어요'));
     expect(screen.getByText('signed-in')).toBeTruthy();
     expect(fake.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(getState().concept.saved).toEqual(['prehistoric-lesson-1']);
+  });
+
+  it('switches study records on successful logout and restores them on sign-in', async () => {
+    fake.getSession.mockResolvedValue({ data: { session: { user: { id: 'member' } } }, error: null });
+    render(<AuthProvider><Harness /></AuthProvider>);
+    await screen.findByText('signed-in');
+    toggleSaved('prehistoric-lesson-1');
+    fireEvent.click(screen.getByText('logout'));
+    await screen.findByText('guest');
+    expect(getState().concept.saved).toEqual([]);
+    act(() => fake.change?.('SIGNED_IN', { user: { id: 'member' } }));
+    expect(getState().concept.saved).toEqual(['prehistoric-lesson-1']);
   });
 });

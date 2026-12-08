@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { track, type QuizSource } from './analytics';
 import { ALL_ERAS, GOAL, examOriginal, ownerOf, quizIds } from './lib/content';
 import { dayKey, missCount, pendingReview, solvedIds } from './lib/progress';
-import { CONCEPT_KEY, RECORD_KEY, WALLPAPER_KEY, loadConcept, loadRecord, loadWallpaperId, save, type ConceptState, type StudyRecord } from './lib/storage';
+import { CONCEPT_KEY, RECORD_KEY, WALLPAPER_KEY, isActiveStudyKey, loadConcept, loadRecord, loadWallpaperId, save, setStorageOwner, type ConceptState, type StudyRecord } from './lib/storage';
 import { defaultWallpaper, isUnlocked, wallpaperById, wallpaperProgress, wallpapersByEra } from './lib/wallpapers';
 import type { MeTab } from './lib/router';
 import type { Question, Wallpaper } from './types';
@@ -89,6 +89,16 @@ export function resetState() {
   state = createState();
   listeners.forEach((listener) => listener());
 }
+
+/** 인증 전환 시 다른 소유자의 기록·답안·퀴즈·선택 배경을 함께 교체한다. 삭제하지 않는다. */
+export function switchStudyOwner(owner: string | null) {
+  if (setStorageOwner(owner)) resetState();
+}
+
+// 다른 탭에서 변경한 현재 소유자 기록만 반영한다.
+if (typeof window !== 'undefined') window.addEventListener('storage', (event) => {
+  if (event.storageArea === localStorage && isActiveStudyKey(event.key)) resetState();
+});
 
 // ───────── 액션 ─────────
 export const announce = (status: string) => setState(() => ({ status }));

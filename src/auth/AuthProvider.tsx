@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/auth-js';
 import { authCallbackUrl, authClient, authErrorMessage } from './client';
+import { switchStudyOwner } from '../store';
 
 type AuthState = {
   session: Session | null;
@@ -24,7 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const params = new URLSearchParams(location.search);
     let active = true;
     const { data: { subscription } } = authClient.auth.onAuthStateChange((_event, next) => {
-      if (active) setSession(next);
+      if (active) { switchStudyOwner(next?.user.id ?? null); setSession(next); }
     });
     // 초기화의 코드 교환 오류는 getSession에 전달되지 않으므로 따로 확인한다.
     void client.auth.initialize().then(async ({ error: initializationError }) => {
@@ -32,6 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!active) return;
       const callbackError = params.get('error');
       if (initializationError || failure || callbackError || (params.has('code') && !data.session)) setError(authErrorMessage(callbackError ?? undefined));
+      switchStudyOwner(data.session?.user.id ?? null);
       setSession(data.session);
       setLoading(false);
       if (params.has('code') || callbackError) {
@@ -40,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + location.hash);
       }
     }).catch(() => {
-      if (active) { setLoading(false); setError(authErrorMessage()); }
+      if (active) { switchStudyOwner(null); setLoading(false); setError(authErrorMessage()); }
     });
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
@@ -66,12 +68,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const { error: failure } = await authClient.auth.signOut({ scope: 'local' });
       if (failure) throw failure;
+      switchStudyOwner(null);
       setSession(null);
     } catch { setError('로그아웃하지 못했어요. 다시 시도해 주세요.'); }
     finally { setBusy(false); }
   };
 
-  return <AuthContext.Provider value={{ session, loading, busy, error, signIn, signOut }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, loading, busy, error, signIn, signOut }}>{loading ? <div className="auth-loading" role="status">기록 불러오는 중…</div> : children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

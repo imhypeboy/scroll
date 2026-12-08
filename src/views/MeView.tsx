@@ -145,11 +145,11 @@ export function MeView() {
       </div>
       {meTab === 'backgrounds' ? <Wallpapers /> : meTab === 'saved' ? <SavedList saved={concept.saved} /> : <MissedList />}
       <footer className="service-info">
-        {trackingEnabled && <p className="service-note">서비스를 고치는 데 쓰려고 이름이나 연락처 없이 익명으로 사용 기록(카드 열람, 퀴즈 풀이)을 모아요.</p>}
-        <p>© 2026 강종호. All rights reserved.</p>
+        <p>© 2026 한국사 한컷. All rights reserved.</p>
         <details>
-          <summary>서비스 정보</summary>
-          <p>본 사이트의 독창적인 디자인, 콘텐츠 및 소스코드에 대한 권리를 보유합니다. 법령상 허용되는 경우를 제외한 무단 복제·수정·재배포를 금지합니다.</p>
+          <summary>개인정보·저작권</summary>
+          {trackingEnabled && <p>서비스 개선을 위해 익명 학습 이벤트를 수집합니다.</p>}
+          <p>자체 제작한 디자인·콘텐츠·코드의 무단 복제·재배포를 금지합니다. 기출 등 외부 자료의 권리는 원저작자에게 있습니다.</p>
         </details>
       </footer>
     </>
