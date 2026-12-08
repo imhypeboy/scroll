@@ -157,13 +157,14 @@ export function QuizView() {
           )}
           {reviewing && record.reviewed[item.id] && <p className="review-done"><Icon name="check" className="icon-sm" />복습 완료</p>}
         </article>
-        <div className="quiz-actions">
+        <nav className="quiz-actions" aria-label="문제 이동">
+          <a className="quiz-exit" href="#home" aria-label="학습 나가기">나가기</a>
           <button type="button" className="btn btn-ghost btn-icon" aria-label="이전 문제" disabled={index === 0} onClick={() => move(-1)}><Icon name="left" /></button>
           {/* 답을 고르기 전의 '다음'은 건너뛰기라서 조용한 버튼으로 두고, 답한 뒤에 채운 버튼으로 바꾼다. */}
           <button type="button" className={'btn btn-grow ' + (answers.has(item.id) ? 'btn-primary' : 'btn-ghost')} onClick={() => move(1)}>
             {index === deck.length - 1 ? '마무리' : answers.has(item.id) ? '다음 문제' : '건너뛰기'}<Icon name="right" className="icon-sm" />
           </button>
-        </div>
+        </nav>
       </>
     );
   }
