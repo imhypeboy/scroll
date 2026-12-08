@@ -5,6 +5,18 @@ export const CONCEPT_KEY = 'history-cafe-concepts-v1';
 export const RECORD_KEY = 'history-cafe-study-v1';
 export const WALLPAPER_KEY = 'history-cafe-wallpaper-v1';
 
+// 기존 기록의 소유자는 알 수 없으므로 비회원 영역에 보존한다.
+// 계정별 분리는 이 브라우저 안에서만 동작하며 서버 동기화·암호화를 뜻하지 않는다.
+let studyOwner: string | null = null;
+const studyKeys = new Set([CONCEPT_KEY, RECORD_KEY, WALLPAPER_KEY]);
+export const scopedStudyKey = (key: string) => studyOwner && studyKeys.has(key) ? key + ':user:' + encodeURIComponent(studyOwner) : key;
+export function setStorageOwner(owner: string | null): boolean {
+  if (studyOwner === owner) return false;
+  studyOwner = owner;
+  return true;
+}
+export const isActiveStudyKey = (key: string | null) => key === null || [...studyKeys].some((base) => scopedStudyKey(base) === key);
+
 /** 개념 카드 진도. */
 export interface ConceptState {
   version: 1;
@@ -35,7 +47,7 @@ export interface StudyRecord {
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 function readJson(key: string): unknown {
-  try { return JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { return null; }
+  try { return JSON.parse(localStorage.getItem(scopedStudyKey(key)) ?? 'null'); } catch { return null; }
 }
 
 /** 저장된 값을 검증해 알려진 카드와 주제만 남긴다. */
@@ -78,13 +90,13 @@ export const loadConcept = () => parseConcept(readJson(CONCEPT_KEY));
 export const loadRecord = () => parseRecord(readJson(RECORD_KEY));
 
 export function loadWallpaperId(): string | null {
-  try { return localStorage.getItem(WALLPAPER_KEY); } catch { return null; }
+  try { return localStorage.getItem(scopedStudyKey(WALLPAPER_KEY)); } catch { return null; }
 }
 
 /** 저장에 실패하면 false. 이번 방문의 학습은 그대로 계속된다. */
 export function save(key: string, value: unknown): boolean {
   try {
-    localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    localStorage.setItem(scopedStudyKey(key), typeof value === 'string' ? value : JSON.stringify(value));
     return true;
   } catch {
     return false;
