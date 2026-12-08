@@ -1,0 +1,20 @@
+{
+  "round": 81,
+  "count": 50,
+  "points": 100,
+  "render_dpi": 288,
+  "webp_quality": 94,
+  "question_sha256": "22532699561bda4b0a4a9da9f7f99c9d7bb0720ed37bc0d2ec9a7d9954eb1a41",
+  "answers_sha256": "e85e94e318cc878b79a27a03daf0b0c036b93a677be3d2299cd40d7cc06c1e3c",
+  "era_counts": {
+    "0": 3,
+    "1": 4,
+    "2": 3,
+    "3": 7,
+    "4": 9,
+    "5": 7,
+    "6": 9,
+    "7": 6,
+    "8": 2
+  }
+}

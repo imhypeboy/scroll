@@ -64,8 +64,8 @@
   --ink-2: #57534e;
   --ink-3: #736c65;
   --line: #e7e5e4;
-  --accent: #9a4a2f;
-  --on-accent: #ffffff;
+  --accent: #f5f2ee;
+  --on-accent: #1c1917;
   --ok: #1d6f47;
   --ok-soft: #e6f4ec;
   --bad: #b3261e;
@@ -121,8 +121,8 @@
   --ink-2: #c4bdb5;
   --ink-3: #a09890;
   --line: #33302d;
-  --accent: #e0a184;
-  --on-accent: #2a140b;
+  --accent: #f5f2ee;
+  --on-accent: #1c1917;
   --ok: #7fd1a3;
   --ok-soft: #173326;
   --bad: #f2a199;
@@ -176,6 +176,32 @@ span[data-icon] { display: grid; }
 .skip:focus { transform: none; }
 
 .shell { max-width: var(--column); min-height: 100dvh; margin-inline: auto; background: var(--bg); }
+
+/* 계정 화면은 학습 화면과 같은 서체·간격을 쓰되 인증 동작만 강조한다. */
+.auth-open { overflow: hidden; }
+.auth-modal { width: min(380px, calc(100% - var(--s8))); max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - var(--s8)); margin: auto; padding: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); box-shadow: 0 24px 80px #0006; }
+.auth-modal::backdrop { background: #0006; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.auth-content { padding: var(--s6); }
+.auth-modal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s5); }
+.auth-close { display: grid; place-items: center; width: var(--tap); height: var(--tap); flex-shrink: 0; margin: calc(-1 * var(--s3)) calc(-1 * var(--s3)) calc(-1 * var(--s3)) 0; border-radius: var(--radius-full); color: var(--ink-2); }
+.auth-close:hover { background: var(--surface-2); }
+.auth-brand { display: inline-flex; align-items: center; gap: var(--s2); color: var(--ink-2); font-size: var(--text-sm); font-weight: var(--w-semi); }
+.auth-brand .icon { color: var(--accent); }
+.auth-content h1 { margin-bottom: var(--s6); font-size: var(--text-headline); font-weight: var(--w-heavy); line-height: var(--lh-display); letter-spacing: var(--track-display); }
+.kakao-button { display: flex; align-items: center; justify-content: center; gap: var(--s3); width: 100%; min-height: 56px; padding: var(--s4); border: 0; border-radius: var(--radius); background: #fee500; color: #191919; font: inherit; font-weight: var(--w-semi); cursor: pointer; transition: transform var(--dur-press) var(--ease), opacity var(--dur) var(--ease); }
+.kakao-button:active:not(:disabled) { transform: scale(.98); }
+.kakao-button:disabled { cursor: wait; opacity: .65; }
+.auth-switch { text-align: center; color: var(--ink-3); font-size: var(--text-sm); margin-top: var(--s4); }
+.auth-switch a { display: inline-block; color: var(--ink); padding: var(--s3); font-weight: var(--w-semi); text-decoration: underline; text-underline-offset: var(--s1); }
+.auth-error { color: var(--bad); font-size: var(--text-sm); margin-top: var(--s4); }
+.account-card { margin: var(--s2) var(--gutter) var(--s6); padding: var(--s5); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.account-heading { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s4); }
+.account-heading > .icon { color: var(--accent); flex-shrink: 0; }
+.account-heading h2 { font-size: var(--text-body); font-weight: var(--w-semi); }
+.account-heading p { color: var(--ink-3); font-size: var(--text-label); margin-top: var(--s1); }
+.account-actions { display: flex; align-items: center; gap: var(--s5); }
+.account-login { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--tap); font-size: var(--text-sm); }
+@media (prefers-reduced-motion: reduce) { .kakao-button { transition: none; } .kakao-button:active:not(:disabled) { transform: none; } }
 #view { padding-bottom: calc(var(--tabbar-h) + max(var(--tabbar-gap), var(--safe-b)) + var(--s8)); }
 
 /* ───────── 하단 탭 ───────── */
@@ -191,8 +217,8 @@ span[data-icon] { display: grid; }
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   border-radius: 999px;
-  --tab-active-bg: #f0c4a8;
-  --tab-active-ink: #2d201a;
+  --tab-active-bg: var(--accent);
+  --tab-active-ink: var(--on-accent);
   background: var(--tabbar-surface, #221f21e8);
   border: 1px solid #fff4;
   box-shadow: inset 0 1px 0 #ffffff18, 0 6px 20px #120d1160;
@@ -568,7 +594,7 @@ body.viewer-open { overflow: hidden; }
 }
 .home-page .appbar { position: static; background: transparent; }
 .home-page .wordmark { color: var(--ink); text-shadow: 0 1px 8px #0009; }
-.home-page .wordmark .icon { color: #f0c4a8; }
+.home-page .wordmark .icon { color: var(--accent); }
 .home-page .resume {
   --on-fill: #fffaf6;
   --on-fill-2: #fff4eb;
@@ -588,8 +614,8 @@ body.viewer-open { overflow: hidden; }
 .home-page .resume-cta {
   gap: var(--s1);
   margin-top: var(--s3);
-  background: #7e3526;
-  color: #fff9f4;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .home-page .resume-cta .icon { flex: none; }
 .home-review {
@@ -605,7 +631,7 @@ body.viewer-open { overflow: hidden; }
   font-size: var(--text-label);
   white-space: nowrap;
 }
-.home-review .num { color: #f0c4a8; }
+.home-review .num { color: var(--accent); }
 .home-review .icon { flex: none; }
 .home-page .home-extra {
   --ink: #fffaf6;
