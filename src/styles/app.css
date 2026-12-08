@@ -380,7 +380,12 @@ a.row:active { opacity: .6; }
 .review-done { display: flex; align-items: center; gap: var(--s1); margin-top: var(--s3); color: var(--ok); font-size: var(--text-label); font-weight: var(--w-semi); }
 .link-btn { display: inline-flex; align-items: center; gap: var(--s1); min-height: 44px; color: var(--ink-2); font-size: var(--text-label); font-weight: var(--w-medium); text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 4px; }
 
-.quiz-actions { position: sticky; z-index: 4; bottom: calc(var(--tabbar-h) + max(var(--tabbar-gap), var(--safe-b)) + 6px); display: flex; gap: var(--s2); padding: var(--s3) var(--gutter); background: var(--bg); border-top: 1px solid var(--line); }
+.quiz-actions { position: fixed; z-index: 10; bottom: 0; left: 50%; translate: -50% 0; width: min(100%, var(--column)); display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--gutter) max(var(--s2), var(--safe-b)); background: var(--bg); border-top: 1px solid var(--line); }
+.quiz-actions .btn { min-height: 44px; }
+.quiz-exit { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: var(--s2); color: var(--ink-2); font-size: var(--text-label); white-space: nowrap; }
+.quiz-exit:hover { color: var(--ink); }
+#view.quiz-active { padding-bottom: calc(44px + var(--s2) + max(var(--s2), var(--safe-b)) + var(--s4)); }
+.quiz-active .feedback { scroll-margin-bottom: calc(44px + var(--s2) + max(var(--s2), var(--safe-b)) + var(--s4)); }
 
 /* ───────── 버튼: 채운 버튼은 지금 눌러야 할 하나에만 ───────── */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: var(--tap); padding: 0 var(--s5); border: 1px solid transparent; border-radius: var(--radius); font-size: var(--text-body); font-weight: var(--w-semi); line-height: 1.2; transition: transform var(--dur-press) var(--ease), opacity var(--dur-press) var(--ease), background-color var(--dur) var(--ease); }

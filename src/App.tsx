@@ -31,7 +31,7 @@ function initialTab(): TabName {
 }
 
 export function App() {
-  const { wallpaper, status } = useAppState();
+  const { wallpaper, status, quiz } = useAppState();
   const [tab, setTab] = useState(initialTab);
   const [authMode, setAuthMode] = useState<'login' | 'signup' | null>(null);
   const [viewer, setViewer] = useState<ViewerRequest | null>(null);
@@ -149,6 +149,7 @@ export function App() {
 
   const { View } = TABS[tab];
   const viewerOpen = viewer !== null;
+  const quizActive = tab === 'quiz' && Boolean(quiz.deck?.length) && quiz.index < (quiz.deck?.length ?? 0);
   return (
     <>
       <a className="skip" href="#view">본문으로 건너뛰기</a>
@@ -157,16 +158,16 @@ export function App() {
           style={{ '--home-tone-top': wallpaper.top, '--home-tone-bottom': wallpaper.bottom } as CSSProperties}>
           <img id="home-photo" src={homePhoto} alt="" fetchPriority="high" decoding="async" />
         </div>
-        <main id="view" tabIndex={-1} ref={viewRef} inert={viewerOpen}>
+        <main id="view" className={quizActive ? 'quiz-active' : undefined} tabIndex={-1} ref={viewRef} inert={viewerOpen}>
           <View />
         </main>
-        <nav className="tabbar" id="tabbar" aria-label="주요 메뉴" inert={viewerOpen}>
+        {!quizActive && <nav className="tabbar" id="tabbar" aria-label="주요 메뉴" inert={viewerOpen}>
           {(Object.keys(TABS) as TabName[]).map((name) => (
             <a key={name} className="tab" href={'#' + name} data-tab={name} aria-current={name === tab ? 'page' : undefined} onClick={(event) => onTabClick(event, name)}>
               <span data-icon={TABS[name].icon}><Icon name={TABS[name].icon} /></span>{TABS[name].label}
             </a>
           ))}
-        </nav>
+        </nav>}
       </div>
       <ReelsViewer request={viewer} onClose={closeViewer} />
       {authMode && <AuthModal mode={authMode} onClose={closeAuth} />}
