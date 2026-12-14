@@ -127,6 +127,7 @@ export function MeView() {
     <>
       <header className="page-head"><h1>내 기록</h1></header>
       <AccountCard />
+      <section className="study-overview" aria-label="학습 현황">
       <dl className="stats">
         {stats.map(([value, label]) => (
           <div className="stat" key={label}>
@@ -136,6 +137,7 @@ export function MeView() {
         ))}
       </dl>
       <GoalCard />
+      </section>
       <div className="segmented me-tabs" role="group" aria-label="내 기록 분류">
         {ME_TABS.map((tab) => (
           <button key={tab} type="button" data-me-tab={tab} aria-pressed={tab === meTab} onClick={() => selectTab(tab)}>
@@ -148,7 +150,7 @@ export function MeView() {
         <p>© 2026 한국사 한컷. All rights reserved.</p>
         <details>
           <summary>개인정보·저작권</summary>
-          <p>로그인하면 저장 카드·학습 진도·풀이 기록·배경 설정을 계정에 보관하고 기기 간 동기화합니다. 운영 오류 확인을 위해 계정 ID와 오류 종류·처리 시간을 기록합니다.</p>
+          <p>로그인하면 저장 카드·학습 진도·풀이 기록·배경 설정을 계정에 보관하고 기기 간 동기화합니다. 비회원 기록은 이 기기에 따로 저장되며 계정에 합쳐지지 않습니다. 운영 오류 확인을 위해 계정 ID와 오류 종류·처리 시간을 기록합니다.</p>
           {trackingEnabled && <p>서비스 개선을 위해 익명 학습 이벤트를 수집합니다.</p>}
           <p>자체 제작한 디자인·콘텐츠·코드의 무단 복제·재배포를 금지합니다. 기출 등 외부 자료의 권리는 원저작자에게 있습니다.</p>
         </details>

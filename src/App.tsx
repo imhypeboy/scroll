@@ -120,7 +120,7 @@ export function App() {
     document.body.classList.toggle('home-page', tab === 'home');
     document.body.classList.toggle('viewer-open', viewer !== null);
     if (tab === 'home') setHomePhoto(wallpaper.path);
-    if (!viewer) document.title = (authMode ? (authMode === 'signup' ? '회원가입' : '로그인') + ' · ' : tab === 'home' ? '' : TABS[tab].label + ' · ') + '한국사 한컷';
+    if (!viewer) document.title = (authMode ? '카카오 로그인' + ' · ' : tab === 'home' ? '' : TABS[tab].label + ' · ') + '한국사 한컷';
     const action = pending.current;
     if (!action) return;
     pending.current = null;
@@ -170,7 +170,7 @@ export function App() {
         </nav>}
       </div>
       <ReelsViewer request={viewer} onClose={closeViewer} />
-      {authMode && <AuthModal mode={authMode} onClose={closeAuth} />}
+      {authMode && <AuthModal onClose={closeAuth} />}
       <div className="sr-only" id="status" role="status">{status}</div>
     </>
   );
