@@ -36,7 +36,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   </dialog>;
 }
 
-const guestHint = '첫 로그인 시 가입돼요. 비회원 기록은 이 기기에만 남아요.';
+const guestHint = '처음 로그인하면 가입돼요. 비회원 기록은 이 기기에 따로 남아요.';
 
 // 이전에 공유된 가입·로그인 주소와 인증 콜백도 같은 흐름으로 처리합니다.
 export function AuthModal({ onClose }: { onClose: () => void }) {
@@ -132,7 +132,7 @@ export function AccountCard() {
       </div>
       {managing === user.id && <Manage owner={user.id} name={name} onClose={() => setManaging(null)} />}
     </> : <>
-      <h2>로그인하고 다른 기기에서도 이어보세요</h2>
+      <h2>학습 기록을 계정에 보관하세요</h2>
       <KakaoButton />
       <p className="guest-hint">{guestHint}</p>
       {notice && <p role="status">{notice}</p>}

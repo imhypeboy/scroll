@@ -730,3 +730,11 @@ body.viewer-open { overflow: hidden; }
   .me-tabs + .empty .icon { display: none; }
 }
 .account-card h2, .guest-hint { word-break: keep-all; text-wrap: balance; }
+@media (max-height: 720px) {
+  .page-head:has(+ .account-card) { padding-block: calc(var(--safe-t) + 12px) 10px; }
+  .account-card, .study-overview { padding: 12px; margin-bottom: 10px; }
+  .account-card .kakao-button { margin-top: 8px; min-height: 46px; }
+  .study-overview .stats { padding-bottom: 10px; }
+  .study-overview .goal { padding-top: 10px; }
+  .me-tabs { margin-block: 12px 4px; }
+}
