@@ -113,6 +113,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setError('본인 확인을 위해 로그아웃 후 다시 로그인해 주세요.');
         return;
       }
+      if (result === 'pending') {
+        setError('탈퇴가 아직 끝나지 않았어요. 잠시 후 다시 시도해 주세요. 본인 확인이 필요하면 카카오로 다시 로그인해 주세요.');
+        return;
+      }
       // 서버의 삭제 응답을 받은 뒤에만 이 계정의 캐시와 세션을 정리합니다.
       const active = getStorageOwner() === owner;
       if (active) startSync(null);

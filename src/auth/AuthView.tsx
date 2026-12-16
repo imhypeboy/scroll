@@ -82,7 +82,7 @@ function Manage({ owner, name, onClose }: { owner: string; name: string; onClose
     </> : <>
       {leave ? <>
         <p><b>{name}</b>의 한국사 한컷 계정과 저장 카드, 학습 진도, 풀이 기록, 배경 설정이 삭제돼요. 복구할 수 없어요.</p>
-        <p>카카오 계정과 이 기기의 비회원 기록은 유지돼요. 카카오 앱 연결 해제는 별도예요.</p>
+        <p>한국사 한컷과 카카오의 연결도 해제돼요. 카카오 계정 자체와 이 기기의 비회원 기록은 유지돼요.</p>
         <label className="confirm-label">확인하려면 ‘탈퇴’를 입력해 주세요
           <input value={confirmation} disabled={busy} autoComplete="off" onChange={e => setConfirmation(e.target.value)} />
         </label>
