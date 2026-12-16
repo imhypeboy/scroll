@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/auth-js';
 import { authCallbackUrl, authClient, authErrorMessage } from './client';
 import { switchStudyOwner } from '../store';
@@ -6,6 +6,10 @@ import { flushStudySync, startSync } from '../sync/engine';
 import { clearMemberCache, withdraw } from './membership';
 import { getStorageOwner } from '../lib/storage';
 import { logOperation } from '../sync/api';
+import { forgetWithdrawalReturn, prepareWithdrawalReturn, takeWithdrawalReturn, WITHDRAW_RETURN_HASH } from './withdrawReturn';
+
+export type WithdrawalOutcome = 'deleted' | 'reauth' | 'pending' | 'unconfirmed' | 'busy';
+type Notice = { text: string; tone: 'neutral' | 'success' | 'warning' };
 
 type AuthState = {
   session: Session | null;
@@ -14,15 +18,21 @@ type AuthState = {
   error: string;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
-  deleteAccount: (confirmation: string) => Promise<void>;
-  notice: string;
+  deleteAccount: () => Promise<WithdrawalOutcome>;
+  reauthenticateWithdrawal: (owner: string) => Promise<void>;
+  withdrawalReturnOwner: string | null;
+  clearWithdrawalReturn: () => void;
+  notice: Notice | null;
 };
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(Boolean(authClient));
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [withdrawalReturnOwner, setWithdrawalReturnOwner] = useState<string | null>(null);
+  const deleting = useRef(false);
+  const clearWithdrawalReturn = useCallback(() => setWithdrawalReturnOwner(null), []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => startSync(session?.user.id ?? null), [session?.user.id]);
@@ -41,10 +51,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener('pageshow', restore);
     const params = new URLSearchParams(location.search);
+    const isWithdrawalCallback = location.hash === WITHDRAW_RETURN_HASH;
     let active = true;
     const { data: { subscription } } = authClient.auth.onAuthStateChange((_event, next) => {
       if (active) {
-        if (next && getStorageOwner() !== next.user.id) { setNotice(''); setError(''); }
+        if (next && getStorageOwner() !== next.user.id) { setNotice(null); setError(''); setWithdrawalReturnOwner(null); }
         switchStudyOwner(next?.user.id ?? null);
         setSession(next);
       }
@@ -54,35 +65,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data, error: failure } = await client.auth.getSession();
       if (!active) return;
       const callbackError = params.get('error');
-      if (initializationError || failure || callbackError || (params.has('code') && !data.session)) setError(authErrorMessage(callbackError ?? undefined));
+      const didFail = Boolean(initializationError || failure || callbackError || (params.has('code') && !data.session));
+      if (isWithdrawalCallback) {
+        const owner = takeWithdrawalReturn(didFail ? null : data.session);
+        if (owner) setWithdrawalReturnOwner(owner);
+        else setNotice({ tone: 'warning', text: '본인 확인을 마치지 못했어요. 탈퇴 확인은 열리지 않았어요. 같은 계정으로 계정 관리에서 다시 시도해 주세요.' });
+      } else {
+        forgetWithdrawalReturn();
+        if (didFail) setError(authErrorMessage(callbackError ?? undefined));
+      }
       switchStudyOwner(data.session?.user.id ?? null);
       setSession(data.session);
       setLoading(false);
-      if (params.has('code') || callbackError) {
+      if (params.has('code') || callbackError || isWithdrawalCallback) {
         ['code', 'error', 'error_code', 'error_description'].forEach((key) => params.delete(key));
         const query = params.toString();
-        history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + location.hash);
+        history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + (isWithdrawalCallback ? '#me' : location.hash));
       }
     }).catch(() => {
-      if (active) { switchStudyOwner(null); setLoading(false); setError(authErrorMessage()); }
+      if (active) {
+        switchStudyOwner(null); setLoading(false); setError(authErrorMessage());
+        if (isWithdrawalCallback) {
+          forgetWithdrawalReturn();
+          ['code', 'error', 'error_code', 'error_description'].forEach((key) => params.delete(key));
+          const query = params.toString();
+          history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + '#me');
+        }
+      }
     });
     return () => { active = false; subscription.unsubscribe(); window.removeEventListener('pageshow', restore); };
   }, []);
 
-  const signIn = async () => {
+  const signInToKakao = async (owner?: string) => {
     if (busy || loading) return;
     setError('');
-    setNotice('');
+    setNotice(null);
+    setWithdrawalReturnOwner(null);
     if (!authClient) { setError('카카오 로그인 연결을 준비하고 있어요. 지금은 로그인 없이 이용할 수 있어요.'); return; }
+    if (owner && session?.user.id !== owner) {
+      setError('탈퇴하려는 계정으로 다시 로그인해 주세요.');
+      return;
+    }
+    const screen = owner && session && prepareWithdrawalReturn(session) ? 'withdraw' : 'login';
+    if (screen === 'login') forgetWithdrawalReturn();
     setBusy(true);
     try {
       const { error: failure } = await authClient.auth.signInWithOAuth({
         provider: 'kakao',
         // scopes는 공급자 기본값에 추가되므로 Kakao의 scope를 직접 지정한다.
-        options: { redirectTo: authCallbackUrl(location.origin), queryParams: { scope: 'profile_nickname' } },
+        options: { redirectTo: authCallbackUrl(location.origin, screen), queryParams: { scope: 'profile_nickname' } },
       });
       if (failure) throw failure;
-    } catch { setError(authErrorMessage()); setBusy(false); }
+    } catch { forgetWithdrawalReturn(); setError(authErrorMessage()); setBusy(false); }
   };
 
   const signOut = async () => {
@@ -97,48 +131,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (failure) throw failure;
       switchStudyOwner(null);
       setSession(null);
-      setNotice('로그아웃했어요. 비회원 기록을 보여드려요.');
+      setNotice({ tone: 'neutral', text: '로그아웃했어요. 비회원 기록을 보여드려요.' });
     } catch { if (session) logOperation(session.user.id, 'auth_failed', 'auth'); setError('로그아웃하지 못했어요. 다시 시도해 주세요.'); }
     finally { setBusy(false); }
   };
 
-  const deleteAccount = async (confirmation: string) => {
-    if (!authClient || !session || busy || confirmation !== '탈퇴') return;
+  // The screen exposes this action only on the one final, explicit destructive button.
+  const deleteAccount = async (): Promise<WithdrawalOutcome> => {
+    if (busy || deleting.current) return 'busy';
+    if (!authClient || !session) return 'reauth';
     const owner = session.user.id;
+    deleting.current = true;
     setBusy(true);
     setError('');
     try {
-      const result = await withdraw(owner, confirmation);
-      if (result === 'reauth') {
-        setError('본인 확인을 위해 로그아웃 후 다시 로그인해 주세요.');
-        return;
-      }
-      if (result === 'pending') {
-        setError('탈퇴가 아직 끝나지 않았어요. 잠시 후 다시 시도해 주세요. 본인 확인이 필요하면 카카오로 다시 로그인해 주세요.');
-        return;
-      }
-      // 서버의 삭제 응답을 받은 뒤에만 이 계정의 캐시와 세션을 정리합니다.
+      const result = await withdraw(owner, '탈퇴');
+      if (result !== 'deleted') return result;
+      // Confirmed server deletion only: never clear a new owner or any guest records.
       const active = getStorageOwner() === owner;
       if (active) startSync(null);
       const cleared = clearMemberCache(owner);
-      if (!active) return;
+      if (!active) return 'deleted';
       let signedOut = false;
       try {
         const current = await authClient.auth.getSession();
-        if (current.data.session && current.data.session.user.id !== owner) return;
+        if (current.data.session && current.data.session.user.id !== owner) return 'deleted';
         signedOut = !(await authClient.auth.signOut({ scope: 'local' })).error;
-      } catch { /* 서버 탈퇴 결과와 이 기기의 정리 결과를 구분합니다. */ }
-      if (getStorageOwner() && getStorageOwner() !== owner) return;
+      } catch { /* Server deletion and cleanup on this device are separate outcomes. */ }
+      if (getStorageOwner() && getStorageOwner() !== owner) return 'deleted';
       switchStudyOwner(null);
       setSession(null);
-      setNotice(cleared && signedOut ? '회원탈퇴가 완료됐어요. 비회원 기록은 그대로예요.' :
-        '탈퇴는 완료됐지만 기기 정리가 필요해요. 이 사이트의 저장 데이터를 확인해 주세요.');
-    } catch {
-      setError('탈퇴 완료를 확인하지 못했어요. 연결과 로그인 상태를 확인해 주세요.');
-    } finally { setBusy(false); }
+      setNotice(cleared && signedOut
+        ? { tone: 'success', text: '계정을 삭제했어요. 비회원 기록은 그대로예요.' }
+        : { tone: 'warning', text: '계정은 삭제됐지만 이 기기의 정리가 끝나지 않았어요. 이 사이트의 저장 데이터를 확인해 주세요.' });
+      return 'deleted';
+    } catch { return 'unconfirmed'; }
+    finally { deleting.current = false; setBusy(false); }
   };
 
-  return <AuthContext.Provider value={{ session, loading, busy, error, signIn, signOut, deleteAccount, notice }}>{loading ? <div className="auth-loading" role="status">기록 불러오는 중…</div> : children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, loading, busy, error, signIn: () => signInToKakao(), signOut, deleteAccount, reauthenticateWithdrawal: signInToKakao, withdrawalReturnOwner, clearWithdrawalReturn, notice }}>{loading ? <div className="auth-loading" role="status">기록 불러오는 중…</div> : children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

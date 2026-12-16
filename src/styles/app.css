@@ -737,8 +737,13 @@ body.viewer-open { overflow: hidden; }
 }
 .account-card h2 { font-weight: var(--w-semi); font-size: var(--text-body); line-height: 1.45; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .account-card .kakao-button, .auth-content .kakao-button { margin-top: 14px; min-height: 50px; padding-block: 12px; }
-.guest-hint, .account-card > p[role=status] { margin-top: 10px; font-size: var(--text-label); color: var(--ink-2); line-height: 1.5; text-wrap: pretty; }
-.account-card > p[role=status] { color: var(--ok); }
+.guest-hint { margin-top: 10px; font-size: var(--text-label); color: var(--ink-2); line-height: 1.5; text-wrap: pretty; }
+.account-notice {
+  margin-bottom: var(--s3); padding: 11px 12px; border-radius: var(--radius-sm);
+  background: var(--surface-2); color: var(--ink); font-size: var(--text-sm); line-height: 1.45;
+}
+.account-notice[data-tone=success] { border-inline-start: 3px solid var(--ok); }
+.account-notice[data-tone=warning] { border-inline-start: 3px solid var(--accent); }
 .account-heading { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; }
 .profile-mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-2); }
 .manage-btn { min-height: 44px; padding: 0 12px; background: var(--surface-2); border-radius: 12px; font-size: var(--text-sm); font-weight: 600; }
@@ -753,12 +758,13 @@ body.viewer-open { overflow: hidden; }
 .member-name { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .account-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; text-align: left; font-weight: 600; }
 .withdraw-zone { border-top: 1px solid var(--line); }
-.withdraw-zone .account-row { color: var(--bad); font-size: var(--text-sm); }
+.withdraw-link { min-height: 48px; color: var(--ink-2); font-size: var(--text-sm); text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .withdraw-zone strong { display: block; font-size: var(--text-sm); margin: 16px 0 6px; }
-.confirm-label { display: grid; gap: 8px; font-size: var(--text-sm); margin-top: 20px; }
-.confirm-label input { min-width: 0; width: 100%; padding: 12px; min-height: 48px; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.auth-content .withdraw-summary { color: var(--ink); font-size: var(--text-body); }
+.withdraw-feedback { margin-top: var(--s3); padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .account-confirm { display: grid; grid-template-columns: 1fr 1.65fr; gap: 10px; margin-top: 20px; }
 .account-confirm .btn { padding-inline: 8px; }
+.withdraw-confirm .btn { min-height: 48px; }
 .withdraw-btn { background: var(--bad); color: var(--bg); }
 .study-overview .stats { padding: 0 0 16px; text-align: center; }
 .study-overview .stat + .stat { border-left: 1px solid var(--line); }

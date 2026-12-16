@@ -10,8 +10,8 @@ export const authClient = url && key && import.meta.env.VITE_KAKAO_AUTH_ENABLED 
   flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true,
 }) } : null;
 
-export function authCallbackUrl(origin: string) {
-  return new URL('/#me/login', origin).href;
+export function authCallbackUrl(origin: string, screen: 'login' | 'withdraw' = 'login') {
+  return new URL('/#me/' + screen, origin).href;
 }
 
 export function authErrorMessage(code?: string) {
