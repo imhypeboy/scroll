@@ -13,6 +13,19 @@ create table if not exists hancut_private.withdrawals (
 alter table hancut_private.withdrawals enable row level security;
 revoke all on table hancut_private.withdrawals from public, anon, authenticated;
 
+-- Independent database release gate. An Edge-only change cannot activate production.
+-- Test deletion also removes the allowlist row, immediately closing the database gate.
+create table if not exists hancut_private.withdrawal_release (
+  singleton boolean primary key default true check (singleton),
+  mode text not null default 'disabled' check (mode in ('disabled', 'test', 'live')),
+  test_user_id uuid references auth.users(id) on delete cascade,
+  check ((mode = 'test') = (test_user_id is not null))
+);
+alter table hancut_private.withdrawal_release enable row level security;
+revoke all on table hancut_private.withdrawal_release from public, anon, authenticated, service_role;
+insert into hancut_private.withdrawal_release (singleton)
+values (true) on conflict (singleton) do nothing;
+
 create or replace function public.hancut_withdraw_admin(
   p_action text, p_member uuid, p_session uuid, p_attempt uuid default null, p_provider_id text default null
 ) returns jsonb language plpgsql security definer set search_path = ''
@@ -22,6 +35,19 @@ declare
   identity_id text;
   request hancut_private.withdrawals%rowtype;
 begin
+  if p_action = 'finish' then
+    -- Serialize finalization before locking the pending receipt. In test mode deleting
+    -- the user also deletes this release row, so acquire the exclusive row lock first.
+    perform 1 from hancut_private.withdrawal_release r
+    where r.singleton and (r.mode = 'live' or (r.mode = 'test' and r.test_user_id = p_member))
+    for update;
+  else
+    perform 1 from hancut_private.withdrawal_release r
+    where r.singleton and (r.mode = 'live' or (r.mode = 'test' and r.test_user_id = p_member))
+    for share;
+  end if;
+  if not found then return jsonb_build_object('state', 'unavailable'); end if;
+
   select s.created_at into issued_at from auth.sessions s
   where s.id = p_session and s.user_id = p_member
     and (s.not_after is null or s.not_after > now());
@@ -78,7 +104,7 @@ begin
 end;
 $$;
 revoke all on function public.hancut_withdraw_admin(text,uuid,uuid,uuid,text) from public, anon, authenticated;
-grant execute on function public.hancut_withdraw_admin(text,uuid,uuid,uuid,text) to service_role;
+revoke all on function public.hancut_withdraw_admin(text,uuid,uuid,uuid,text) from service_role;
 -- Disable the superseded directly callable deletion function if the earlier migration was installed.
 do $$
 begin

@@ -4,13 +4,16 @@ import { createWithdrawalHandler } from './handler';
 const user = '00000000-0000-4000-8000-000000000001';
 const session = '00000000-0000-4000-8000-000000000002';
 const receipt = '00000000-0000-4000-8000-000000000003';
-const config = { url: 'https://isolated-test.invalid', anonKey: 'fake-anon', serviceKey: 'fake-service', kakaoAppId: '12345', origins: ['https://local-test.invalid'] };
+const config = { url: 'https://isolated-test.invalid', anonKey: 'fake-anon', serviceKey: 'fake-service', kakaoAppId: '12345', origins: ['https://local-test.invalid'], mode: 'live' };
 const jwt = 'x.' + btoa(JSON.stringify({ sub: user, role: 'authenticated', session_id: session })).replace(/=+$/, '') + '.signature';
 const okay = (state: string, extra = {}) => Response.json({ state, ...extra });
 const withdraw = { action: 'withdraw', confirmation: '탈퇴', providerToken: 'fake-provider' };
 const status = { action: 'status' };
 
-function fixture(change: Partial<Record<string, () => Response>> = {}) {
+function fixture(
+  change: Partial<Record<string, () => Response>> = {},
+  overrides: { mode?: string; testUserId?: string; origins?: string[] } = {},
+) {
   const order: string[] = [];
   const request = vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input));
@@ -41,9 +44,9 @@ function fixture(change: Partial<Record<string, () => Response>> = {}) {
     order.push('unlink');
     return change.unlink?.() ?? Response.json({ id: 545454 });
   });
-  const handler = createWithdrawalHandler(config, request);
-  const send = async (body: unknown) => (await handler(new Request(config.url, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt, Origin: config.origins[0] },
+  const handler = createWithdrawalHandler({ ...config, ...overrides }, request);
+  const send = async (body: unknown, origin = config.origins[0]) => (await handler(new Request(config.url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + jwt, Origin: origin },
     body: JSON.stringify(body),
   }))).json();
   return { send, order, request };
@@ -102,4 +105,41 @@ it('resumes recorded success in the live session without calling Kakao twice', a
   expect(test.order).toEqual(['auth', 'gate', 'finish']);
   const dbFailed = fixture({ gate: recorded, finish: () => Response.json({}, { status: 503 }) });
   expect(await dbFailed.send(withdraw)).toEqual({ state: 'pending' });
+});
+
+it('fails closed with a configured Kakao app id but no exact supported release mode', async () => {
+  for (const setup of [
+    { mode: undefined }, { mode: 'disabled' }, { mode: 'LIVE' }, { mode: 'live ' },
+    { mode: 'test' }, { mode: 'test', testUserId: 'not-a-uuid' },
+    { mode: 'live', testUserId: user },
+  ]) {
+    const test = fixture({}, setup);
+    expect(await test.send(status)).toEqual({ state: 'unavailable' });
+    expect(await test.send(withdraw)).toEqual({ state: 'unavailable' });
+    expect(test.request).not.toHaveBeenCalled();
+  }
+});
+
+it('allows only the verified disposable user in test mode and never uses the request body for scope', async () => {
+  const allowed = fixture({}, { mode: 'test', testUserId: user });
+  expect(await allowed.send(status)).toEqual({ state: 'ready' });
+  expect(allowed.order).toEqual(['auth', 'gate']);
+  const denied = fixture({}, { mode: 'test', testUserId: receipt });
+  expect(await denied.send({ ...withdraw, userId: receipt })).toEqual({ state: 'unavailable' });
+  expect(denied.order).toEqual(['auth']);
+  const unverified = fixture({ auth: () => Response.json({ id: receipt }) }, { mode: 'test', testUserId: receipt });
+  expect(await unverified.send(withdraw)).toEqual({ state: 'reauth' });
+  expect(unverified.order).toEqual(['auth']);
+});
+
+it('does not call Kakao when the independent DB release gate is off', async () => {
+  const denied = fixture({ gate: () => okay('unavailable') }, { mode: 'test', testUserId: user });
+  expect(await denied.send(withdraw)).toEqual({ state: 'unavailable' });
+  expect(denied.order).toEqual(['auth', 'gate']);
+});
+
+it('rejects similarly-named preview origins without contacting any backend', async () => {
+  const test = fixture({}, { mode: 'test', testUserId: user, origins: [config.origins[0]] });
+  expect(await test.send(status, config.origins[0] + '.untrusted.invalid')).toEqual({ state: 'unavailable' });
+  expect(test.request).not.toHaveBeenCalled();
 });

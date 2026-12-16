@@ -1,6 +1,9 @@
 type State = 'ready' | 'reauth' | 'unavailable' | 'confirmed' | 'retry' | 'started' | 'deleted' | 'pending';
 type Result = { state: State; providerId?: string; attempt?: string };
-type Config = { url: string; anonKey: string; serviceKey: string; kakaoAppId: string; origins: string[] };
+type Config = {
+  url: string; anonKey: string; serviceKey: string; kakaoAppId: string; origins: string[];
+  mode?: string; testUserId?: string;
+};
 type Session = { id: string; user: string };
 type FetchLike = typeof fetch;
 
@@ -26,6 +29,11 @@ function tokenClaims(token: string): { sub?: string; role?: string; session_id?:
 }
 
 export function createWithdrawalHandler(config: Config, request: FetchLike = fetch) {
+  // Neither deployment nor configuring a Kakao app id enables deletion.
+  const testUser = str(config.testUserId, uuid) ? config.testUserId.toLowerCase() : '';
+  const testOnly = config.mode === 'test' && testUser !== '';
+  const openToAll = config.mode === 'live' && !config.testUserId;
+
   return async (req: Request): Promise<Response> => {
     const origin = req.headers.get('origin');
     const headers = new Headers({
@@ -41,7 +49,7 @@ export function createWithdrawalHandler(config: Config, request: FetchLike = fet
       return new Response(null, { status: 204, headers });
     }
     if (req.method !== 'POST') return reply('unavailable', 405);
-    if (!config.url || !config.anonKey || !config.serviceKey || !kakaoId.test(config.kakaoAppId)) {
+    if ((!testOnly && !openToAll) || !config.url || !config.anonKey || !config.serviceKey || !kakaoId.test(config.kakaoAppId)) {
       return reply('unavailable', 503);
     }
     const bearer = req.headers.get('authorization')?.match(/^Bearer ([\w.-]{1,8192})$/i)?.[1];
@@ -74,6 +82,7 @@ export function createWithdrawalHandler(config: Config, request: FetchLike = fet
       if (user.id !== claims.sub) return reply('reauth', 401);
       session = { id: claims.session_id, user: user.id };
     } catch { return reply('retry', 503); }
+    if (testOnly && session.user.toLowerCase() !== testUser) return reply('unavailable', 403);
 
     const db = async (action: string, attempt?: string, providerId?: string): Promise<Result> => {
       const res = await request(new URL('/rest/v1/rpc/hancut_withdraw_admin', config.url), {
@@ -82,7 +91,7 @@ export function createWithdrawalHandler(config: Config, request: FetchLike = fet
         body: JSON.stringify({ p_action: action, p_member: session.user, p_session: session.id, p_attempt: attempt, p_provider_id: providerId }),
         signal: AbortSignal.timeout(5000),
       });
-      if (res.status === 404) return { state: 'unavailable' }; // migration has not been applied
+      if (res.status === 403 || res.status === 404) return { state: 'unavailable' }; // database entry is not enabled
       return responseData(res);
     };
     const finish = async (attempt: string) => {
