@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { Icon, type IconName } from './components/Icon';
 import { topicById } from './lib/content';
 import { prefersReducedMotion } from './lib/motion';
-import { isMeTab, parseHash, type TabName } from './lib/router';
+import { isMeTab, parseHash, TAB_NAMES, type TabName } from './lib/router';
 import { ReelsViewer, type ViewerRequest } from './reels/ReelsViewer';
 import { getState, resetQuizDeck, setMeTab, setQuizMode, useAppState } from './store';
 import { ExploreView } from './views/ExploreView';
@@ -18,6 +18,41 @@ const TABS: Record<TabName, { label: string; icon: IconName; View: () => ReactNo
   quiz: { label: '퀴즈', icon: 'quiz', View: QuizView },
   me: { label: '내 기록', icon: 'user', View: MeView },
 };
+
+function supportsTabBarRefraction(): boolean {
+  // URL 구문은 WebKit도 받아들일 수 있지만 실제 굴절은 Chromium에서만 사용한다.
+  const agent = navigator.userAgent;
+  return /\b(?:Chrome|Chromium)\//.test(agent) && !/\b(?:iPhone|iPad|iPod|CriOS|EdgiOS)\b/.test(agent)
+    && typeof CSS !== 'undefined' && CSS.supports('backdrop-filter', 'url(#hancut-tabbar-refraction)');
+}
+
+/** 배경 굴절과 선택 렌즈는 장식만 맡고 링크와 터치 영역은 고정한다. */
+function LiquidGlassTabBar({ tab, inert, onTabClick }: {
+  tab: TabName;
+  inert: boolean;
+  onTabClick: (event: MouseEvent<HTMLAnchorElement>, name: TabName) => void;
+}) {
+  const [refracts] = useState(supportsTabBarRefraction);
+  return (
+    <nav className="tabbar liquid-glass" id="tabbar" aria-label="주요 메뉴" inert={inert}
+      data-refraction={refracts ? '' : undefined}
+      style={{ '--tab-count': TAB_NAMES.length, '--tab-index': TAB_NAMES.indexOf(tab) } as CSSProperties}>
+      {refracts && <svg className="tabbar-optics" aria-hidden="true" focusable="false" width="0" height="0">
+        <defs>
+          <filter id="hancut-tabbar-refraction" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
+            <feImage href="/ui/tabbar-displacement.png" width="100%" height="100%" preserveAspectRatio="none" result="lens" />
+            <feDisplacementMap in="SourceGraphic" in2="lens" scale="26" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </defs>
+      </svg>}
+      {TAB_NAMES.map((name) => (
+        <a key={name} className="tab" href={'#' + name} data-tab={name} aria-current={name === tab ? 'page' : undefined} onClick={(event) => onTabClick(event, name)}>
+          <span data-icon={TABS[name].icon}><Icon name={TABS[name].icon} /></span>{TABS[name].label}
+        </a>
+      ))}
+    </nav>
+  );
+}
 
 type ScrollMode = 'top' | 'restore';
 
@@ -161,13 +196,7 @@ export function App() {
         <main id="view" className={quizActive ? 'quiz-active' : undefined} tabIndex={-1} ref={viewRef} inert={viewerOpen}>
           <View />
         </main>
-        {!quizActive && <nav className="tabbar" id="tabbar" aria-label="주요 메뉴" inert={viewerOpen}>
-          {(Object.keys(TABS) as TabName[]).map((name) => (
-            <a key={name} className="tab" href={'#' + name} data-tab={name} aria-current={name === tab ? 'page' : undefined} onClick={(event) => onTabClick(event, name)}>
-              <span data-icon={TABS[name].icon}><Icon name={TABS[name].icon} /></span>{TABS[name].label}
-            </a>
-          ))}
-        </nav>}
+        {!quizActive && <LiquidGlassTabBar tab={tab} inert={viewerOpen} onTabClick={onTabClick} />}
       </div>
       <ReelsViewer request={viewer} onClose={closeViewer} />
       {authMode && <AuthModal onClose={closeAuth} />}
