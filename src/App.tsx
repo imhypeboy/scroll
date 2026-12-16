@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { Icon, type IconName } from './components/Icon';
 import { topicById } from './lib/content';
 import { prefersReducedMotion } from './lib/motion';
-import { isMeTab, parseHash, type TabName } from './lib/router';
+import { isMeTab, parseHash, TAB_NAMES, type TabName } from './lib/router';
 import { ReelsViewer, type ViewerRequest } from './reels/ReelsViewer';
 import { getState, resetQuizDeck, setMeTab, setQuizMode, useAppState } from './store';
 import { ExploreView } from './views/ExploreView';
@@ -18,6 +18,24 @@ const TABS: Record<TabName, { label: string; icon: IconName; View: () => ReactNo
   quiz: { label: '퀴즈', icon: 'quiz', View: QuizView },
   me: { label: '내 기록', icon: 'user', View: MeView },
 };
+
+/** 유리 효과는 CSS에서만 그린다. 렌즈와 링크가 같은 탭 순서와 현재 위치를 공유한다. */
+function LiquidGlassTabBar({ tab, inert, onTabClick }: {
+  tab: TabName;
+  inert: boolean;
+  onTabClick: (event: MouseEvent<HTMLAnchorElement>, name: TabName) => void;
+}) {
+  return (
+    <nav className="tabbar liquid-glass" id="tabbar" aria-label="주요 메뉴" inert={inert}
+      style={{ '--tab-count': TAB_NAMES.length, '--tab-index': TAB_NAMES.indexOf(tab) } as CSSProperties}>
+      {TAB_NAMES.map((name) => (
+        <a key={name} className="tab" href={'#' + name} data-tab={name} aria-current={name === tab ? 'page' : undefined} onClick={(event) => onTabClick(event, name)}>
+          <span data-icon={TABS[name].icon}><Icon name={TABS[name].icon} /></span>{TABS[name].label}
+        </a>
+      ))}
+    </nav>
+  );
+}
 
 type ScrollMode = 'top' | 'restore';
 
@@ -161,13 +179,7 @@ export function App() {
         <main id="view" className={quizActive ? 'quiz-active' : undefined} tabIndex={-1} ref={viewRef} inert={viewerOpen}>
           <View />
         </main>
-        {!quizActive && <nav className="tabbar" id="tabbar" aria-label="주요 메뉴" inert={viewerOpen}>
-          {(Object.keys(TABS) as TabName[]).map((name) => (
-            <a key={name} className="tab" href={'#' + name} data-tab={name} aria-current={name === tab ? 'page' : undefined} onClick={(event) => onTabClick(event, name)}>
-              <span data-icon={TABS[name].icon}><Icon name={TABS[name].icon} /></span>{TABS[name].label}
-            </a>
-          ))}
-        </nav>}
+        {!quizActive && <LiquidGlassTabBar tab={tab} inert={viewerOpen} onTabClick={onTabClick} />}
       </div>
       <ReelsViewer request={viewer} onClose={closeViewer} />
       {authMode && <AuthModal onClose={closeAuth} />}
