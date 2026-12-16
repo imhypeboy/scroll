@@ -233,6 +233,14 @@ span[data-icon] { display: grid; }
   }
 }
 
+/* 장식용 SVG만 정의한다. Chromium은 실제로 바 뒤에서 그려진 화면을 굴절시킨다. */
+.tabbar-optics { position: absolute; pointer-events: none; }
+@supports (backdrop-filter: url(#hancut-tabbar-refraction)) {
+  .tabbar.liquid-glass[data-refraction] {
+    backdrop-filter: url(#hancut-tabbar-refraction) blur(5px) saturate(145%) brightness(.58);
+  }
+}
+
 /* 첫 칸과 같은 크기의 유리 렌즈. 링크는 움직이지 않아 터치 영역과 초점은 그대로다. */
 .tabbar::before {
   content: "";
@@ -265,7 +273,8 @@ span[data-icon] { display: grid; }
 .tab:active .icon { transform: scale(.9); }
 .tab:focus-visible { outline-color: var(--on-fill); outline-offset: -2px; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  .tabbar.liquid-glass { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .tabbar.liquid-glass,
+  .tabbar.liquid-glass[data-refraction] { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .tabbar::before { background: var(--accent); box-shadow: none; transition: none; }
   .tab { color: var(--on-fill); text-shadow: none; }
   .tab[aria-current="page"] { color: var(--on-accent); }
